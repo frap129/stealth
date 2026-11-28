@@ -59,4 +59,27 @@ class RedditDeviceTest {
         val uniqueUuids = devices.map { it.uuid }.toSet()
         assertEquals("Expected 20 unique UUIDs", 20, uniqueUuids.size)
     }
+
+    @Test
+    fun `spoofHeaders exposes the android token fingerprint`() {
+        val device: RedditDevice = RedditDevice()
+        val actualHeaders: Map<String, String> = device.spoofHeaders
+        assertEquals(device.userAgent, actualHeaders["User-Agent"])
+        assertEquals(device.uuid, actualHeaders["x-reddit-device-id"])
+        assertEquals(device.qos, actualHeaders["x-reddit-qos"])
+        assertEquals("algo=no-retry", actualHeaders["x-reddit-retry"])
+        assertEquals("1", actualHeaders["x-reddit-compression"])
+        assertEquals(device.codecs.substringAfter("="), actualHeaders[device.codecs.substringBefore("=")])
+        assertEquals(
+            listOf(
+                "User-Agent",
+                "x-reddit-device-id",
+                "x-reddit-qos",
+                "x-reddit-retry",
+                "x-reddit-compression",
+                device.codecs.substringBefore("="),
+            ),
+            actualHeaders.keys.toList(),
+        )
+    }
 }

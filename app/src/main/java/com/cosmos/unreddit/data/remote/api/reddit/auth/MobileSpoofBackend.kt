@@ -26,19 +26,14 @@ internal class MobileSpoofBackend(
                 """{"scopes":["*"]}"""
                     .toRequestBody("application/json".toMediaType())
 
-            val request =
+            val builder: Request.Builder =
                 Request
                     .Builder()
                     .url(tokenUrl)
                     .post(body)
                     .header("Authorization", Credentials.basic(CLIENT_ID, ""))
-                    .header("User-Agent", device.userAgent)
-                    .header("x-reddit-device-id", device.uuid)
-                    .header("x-reddit-qos", device.qos)
-                    .header("x-reddit-retry", "algo=no-retry")
-                    .header("x-reddit-compression", "1")
-                    .header(device.codecs.substringBefore("="), device.codecs.substringAfter("="))
-                    .build()
+            device.spoofHeaders.forEach { (name: String, value: String) -> builder.header(name, value) }
+            val request: Request = builder.build()
 
             try {
                 client.newCall(request).execute().use { response ->
@@ -59,22 +54,12 @@ internal class MobileSpoofBackend(
                                 message = "null token response",
                             )
 
-                    val spoofHeaders =
-                        mapOf(
-                            "User-Agent" to device.userAgent,
-                            "x-reddit-device-id" to device.uuid,
-                            "x-reddit-qos" to device.qos,
-                            "x-reddit-retry" to "algo=no-retry",
-                            "x-reddit-compression" to "1",
-                            device.codecs.substringBefore("=") to device.codecs.substringAfter("="),
-                        )
-
                     TokenResult.Success(
                         accessToken = tokenResponse.accessToken,
                         expiresInSeconds = tokenResponse.expiresIn,
                         loid = response.header("x-reddit-loid"),
                         session = response.header("x-reddit-session"),
-                        spoofHeaders = spoofHeaders,
+                        spoofHeaders = device.spoofHeaders,
                     )
                 }
             } catch (e: java.io.IOException) {

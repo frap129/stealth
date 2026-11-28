@@ -14,4 +14,13 @@ internal class RedditDevice {
             append("available-codecs=video/avc, video/hevc")
             if (Random.nextBoolean()) append(", video/x-vnd.on2.vp9")
         }
+    val spoofHeaders: Map<String, String> =
+        mapOf(
+            "User-Agent" to userAgent,
+            "x-reddit-device-id" to uuid,
+            "x-reddit-qos" to qos,
+            "x-reddit-retry" to "algo=no-retry",
+            "x-reddit-compression" to "1",
+            codecs.substringBefore("=") to codecs.substringAfter("="),
+        )
 }
