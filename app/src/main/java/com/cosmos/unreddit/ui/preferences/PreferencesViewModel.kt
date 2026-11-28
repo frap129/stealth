@@ -2,19 +2,27 @@ package com.cosmos.unreddit.ui.preferences
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cosmos.unreddit.data.model.RedditAccount
 import com.cosmos.unreddit.data.repository.PreferencesRepository
+import com.cosmos.unreddit.data.repository.RedditAccountRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class PreferencesViewModel @Inject constructor(
-    private val preferencesRepository: PreferencesRepository
+    private val preferencesRepository: PreferencesRepository,
+    private val redditAccountRepository: RedditAccountRepository
 ) : ViewModel() {
+
+    val redditAccount: StateFlow<RedditAccount?> = redditAccountRepository.account
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
     val nightMode: SharedFlow<Int> = preferencesRepository.getNightMode()
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(), 1)
@@ -58,6 +66,12 @@ class PreferencesViewModel @Inject constructor(
     fun setShowSpoilerPreview(showSpoilerPreview: Boolean) {
         viewModelScope.launch {
             preferencesRepository.setShowSpoilerPreview(showSpoilerPreview)
+        }
+    }
+
+    fun logOutOfReddit() {
+        viewModelScope.launch {
+            redditAccountRepository.logout()
         }
     }
 }

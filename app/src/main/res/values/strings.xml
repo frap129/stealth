@@ -265,4 +265,20 @@
 
     <string name="snackbar_policy_disclaimer_message">%1$s might stop working soon</string>
     <string name="snackbar_policy_disclaimer_action">Learn More</string>
+    <string name="preference_reddit_account">Reddit account</string>
+    <string name="preference_reddit_account_logged_out">Not logged in. Log in to search NSFW content</string>
+    <string name="preference_reddit_account_logged_in">u/%1$s</string>
+    <string name="preference_reddit_account_logged_in_nsfw_disabled">u/%1$s. Enable mature content in your Reddit settings to see NSFW results</string>
+    <string name="dialog_reddit_login_warning_title">Log in to Reddit?</string>
+    <string name="dialog_reddit_login_warning_body">Search requests will be sent with your Reddit account, which links your searches to it and may get it rate limited or banned. Use a throwaway account. Browsing stays anonymous.</string>
+    <string name="dialog_reddit_login_continue">Continue</string>
+    <string name="dialog_reddit_logout_title">Log out of Reddit?</string>
+    <string name="dialog_reddit_logout_body">Stealth will forget your login. The session stays valid on reddit.com until it expires or you log out there.</string>
+    <string name="dialog_reddit_logout_confirm">Log out</string>
+    <string name="fragment_reddit_login_label">Log in to Reddit</string>
+    <string name="reddit_login_success">Logged in as u/%1$s</string>
+    <string name="dialog_reddit_login_failed_title">Login failed</string>
+    <string name="dialog_reddit_login_failed_rejected_body">Reddit rejected this login. Try logging in again.</string>
+    <string name="dialog_reddit_login_failed_network_body">Could not verify the login with Reddit. Check your connection and try again.</string>
+    <string name="dialog_reddit_login_retry">Retry</string>
 </resources>
