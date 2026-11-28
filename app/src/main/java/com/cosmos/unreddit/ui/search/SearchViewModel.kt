@@ -20,6 +20,7 @@ import com.cosmos.unreddit.data.remote.api.reddit.model.AboutChild
 import com.cosmos.unreddit.data.remote.api.reddit.model.AboutUserChild
 import com.cosmos.unreddit.data.repository.PostListRepository
 import com.cosmos.unreddit.data.repository.PreferencesRepository
+import com.cosmos.unreddit.data.repository.RedditAccountRepository
 import com.cosmos.unreddit.di.DispatchersModule
 import com.cosmos.unreddit.ui.base.BaseViewModel
 import com.cosmos.unreddit.util.PostUtil
@@ -48,6 +49,7 @@ class SearchViewModel @Inject constructor(
     private val postMapper: PostMapper2,
     private val subredditMapper: SubredditMapper2,
     private val userMapper: UserMapper2,
+    private val accountRepository: RedditAccountRepository,
     @DispatchersModule.DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher
 ) : BaseViewModel(preferencesRepository, repository) {
 
@@ -120,11 +122,15 @@ class SearchViewModel @Inject constructor(
         data: Data.Fetch,
         user: Data.User
     ): Flow<PagingData<PostEntity>> {
-        return repository.searchPost(
-            data.query,
-            data.sorting,
-            includeNsfw = user.contentPreferences.showNsfw,
-        )
+        return accountRepository.isLoggedIn
+            .take(1)
+            .flatMapLatest { isLoggedIn: Boolean ->
+                repository.searchPost(
+                    data.query,
+                    data.sorting,
+                    includeNsfw = user.contentPreferences.showNsfw && !isLoggedIn,
+                )
+            }
             .map { pagingData ->
                 PostUtil.filterPosts(pagingData, user, postMapper, defaultDispatcher)
             }

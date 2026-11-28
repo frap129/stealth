@@ -1,7 +1,7 @@
 package com.cosmos.unreddit.di
 
+import com.cosmos.unreddit.data.remote.api.reddit.source.AccountAwareRedditSource
 import com.cosmos.unreddit.data.remote.api.reddit.source.BaseRedditSource
-import com.cosmos.unreddit.data.remote.api.reddit.source.RedditSource
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -14,5 +14,5 @@ abstract class SourceModule {
 
     @Binds
     @Singleton
-    abstract fun bindBaseRedditSource(redditSource: RedditSource): BaseRedditSource
+    abstract fun bindBaseRedditSource(source: AccountAwareRedditSource): BaseRedditSource
 }

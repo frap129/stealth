@@ -5,6 +5,8 @@ import com.cosmos.unreddit.data.remote.api.gfycat.GfycatApi
 import com.cosmos.unreddit.data.remote.api.imgur.ImgurApi
 import com.cosmos.unreddit.data.remote.api.imgur.adapter.AlbumDataAdapter
 import com.cosmos.unreddit.data.remote.api.reddit.RedditAuthInterceptor
+import com.cosmos.unreddit.data.remote.api.reddit.RedditSearchApi
+import com.cosmos.unreddit.data.remote.api.reddit.RedditUserAuthInterceptor
 import com.cosmos.unreddit.data.remote.api.reddit.adapter.EditedAdapter
 import com.cosmos.unreddit.data.remote.api.reddit.adapter.MediaMetadataAdapter
 import com.cosmos.unreddit.data.remote.api.reddit.adapter.NullToEmptyStringAdapter
@@ -63,6 +65,10 @@ object NetworkModule {
     @Qualifier
     @Retention(AnnotationRetention.BINARY)
     annotation class RedditGqlOkHttp
+
+    @Qualifier
+    @Retention(AnnotationRetention.BINARY)
+    annotation class RedditUserOkHttp
 
     @RedditMoshi
     @Provides
@@ -137,6 +143,36 @@ object NetworkModule {
         @ApplicationContext context: Context,
     ): RedditGraphQlHeadersInterceptor =
         RedditGraphQlHeadersInterceptor(context, RedditGraphQlHeadersInterceptor.GRAPHQL_HOST)
+
+    @RedditUserOkHttp
+    @Provides
+    @Singleton
+    fun provideRedditUserOkHttpClient(
+        redditUserAuthInterceptor: RedditUserAuthInterceptor,
+    ): OkHttpClient =
+        OkHttpClient
+            .Builder()
+            .sslSocketFactory(RedditTlsFactory.socketFactory(), RedditTlsFactory.trustManager())
+            .protocols(listOf(Protocol.HTTP_1_1))
+            .addInterceptor(redditUserAuthInterceptor)
+            .connectTimeout(TIMEOUT.first, TIMEOUT.second)
+            .readTimeout(TIMEOUT.first, TIMEOUT.second)
+            .writeTimeout(TIMEOUT.first, TIMEOUT.second)
+            .build()
+
+    @Provides
+    @Singleton
+    fun provideRedditSearchApi(
+        @RedditMoshi moshi: Moshi,
+        @RedditUserOkHttp okHttpClient: OkHttpClient,
+    ): RedditSearchApi =
+        Retrofit
+            .Builder()
+            .baseUrl(RedditSearchApi.BASE_URL)
+            .addConverterFactory(MoshiConverterFactory.create(moshi))
+            .client(okHttpClient)
+            .build()
+            .create(RedditSearchApi::class.java)
 
     @GenericOkHttp
     @Provides
