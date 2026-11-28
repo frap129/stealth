@@ -14,6 +14,7 @@ import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreferenceCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.cosmos.unreddit.R
+import com.cosmos.unreddit.data.model.RedditAccount
 import com.cosmos.unreddit.data.model.preferences.ContentPreferences.PreferencesKeys
 import com.cosmos.unreddit.data.model.preferences.DataPreferences
 import com.cosmos.unreddit.data.model.preferences.UiPreferences
@@ -45,6 +46,7 @@ class PreferencesFragment : PreferenceFragmentCompat() {
     private var privacyEnhancerPreference: Preference? = null
     private var aboutPreference: Preference? = null
     private var policyDisclaimerPreference: Preference? = null
+    private var redditAccountPreference: Preference? = null
 
     private val navOptions: NavOptions by lazy { getNavOptions() }
 
@@ -158,6 +160,13 @@ class PreferencesFragment : PreferenceFragmentCompat() {
                 true
             }
         }
+
+        redditAccountPreference = findPreference<Preference>(REDDIT_ACCOUNT_KEY)?.apply {
+            setOnPreferenceClickListener {
+                if (viewModel.redditAccount.value == null) showRedditLoginWarning() else showRedditLogoutDialog()
+                true
+            }
+        }
     }
 
     private fun bindViewModel() {
@@ -206,7 +215,42 @@ class PreferencesFragment : PreferenceFragmentCompat() {
                     }
                 }
             }
+
+            launch {
+                viewModel.redditAccount.collect { account: RedditAccount? ->
+                    redditAccountPreference?.summary = account.toSummary()
+                }
+            }
         }
+    }
+
+    private fun RedditAccount?.toSummary(): String =
+        when {
+            this == null -> getString(R.string.preference_reddit_account_logged_out)
+            isOver18 -> getString(R.string.preference_reddit_account_logged_in, username)
+            else -> getString(R.string.preference_reddit_account_logged_in_nsfw_disabled, username)
+        }
+
+    private fun showRedditLoginWarning() {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.dialog_reddit_login_warning_title)
+            .setMessage(R.string.dialog_reddit_login_warning_body)
+            .setPositiveButton(R.string.dialog_reddit_login_continue) { _, _ -> openRedditLogin() }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    private fun showRedditLogoutDialog() {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.dialog_reddit_logout_title)
+            .setMessage(R.string.dialog_reddit_logout_body)
+            .setPositiveButton(R.string.dialog_reddit_logout_confirm) { _, _ -> viewModel.logOutOfReddit() }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    private fun openRedditLogin() {
+        findNavController().navigate(PreferencesFragmentDirections.openRedditLogin(), navOptions)
     }
 
     private fun showNightModeDialog(checkedItem: Int) {
@@ -253,5 +297,6 @@ class PreferencesFragment : PreferenceFragmentCompat() {
 
     companion object {
         const val TAG = "PreferencesFragment"
+        private const val REDDIT_ACCOUNT_KEY: String = "reddit_account"
     }
 }

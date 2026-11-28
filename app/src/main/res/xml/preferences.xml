@@ -44,6 +44,12 @@
         app:title="@string/preference_category_data">
 
         <Preference
+            app:key="reddit_account"
+            app:title="@string/preference_reddit_account"
+            app:summary="@string/preference_reddit_account_logged_out"
+            app:persistent="false"/>
+
+        <Preference
             app:key="privacy_enhancer"
             app:title="@string/preference_privacy_enhancer"
             app:persistent="false"/>

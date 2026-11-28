@@ -21,6 +21,10 @@
         <action
             android:id="@+id/openPrivacyEnhancer"
             app:destination="@id/privacyEnhancerFragment"/>
+
+        <action
+            android:id="@+id/openRedditLogin"
+            app:destination="@id/redditLoginFragment"/>
     </fragment>
 
     <fragment
@@ -31,5 +35,10 @@
     <fragment
         android:id="@+id/privacyEnhancerFragment"
         android:name="com.cosmos.unreddit.ui.privacyenhancer.PrivacyEnhancerFragment"/>
+
+    <fragment
+        android:id="@+id/redditLoginFragment"
+        android:name="com.cosmos.unreddit.ui.redditlogin.RedditLoginFragment"
+        tools:layout="@layout/fragment_reddit_login"/>
 
 </navigation>
