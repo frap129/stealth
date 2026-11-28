@@ -188,7 +188,7 @@ class RedditTokenManager
             private const val TAG = "RedditTokenManager"
             private const val MAX_FAILURES_PER_BACKEND = 5
 
-            private fun createDefaultHttpClient(): OkHttpClient =
+            internal fun createDefaultHttpClient(): OkHttpClient =
                 OkHttpClient
                     .Builder()
                     .sslSocketFactory(RedditTlsFactory.socketFactory(), RedditTlsFactory.trustManager())
