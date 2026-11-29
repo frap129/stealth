@@ -4,10 +4,20 @@
 
 Stealth is an account-free, privacy-oriented, and feature-rich Reddit client. 
 
-It provides features from Reddit, without the need for an account. In fact, the app doesn't even let you log in with a Reddit account.
+It provides features from Reddit, without the need for an account. Browsing is always anonymous.
 
 > [!IMPORTANT]
 > This is an unofficial fork of [Stealth](https://gitlab.com/cosmosapps/stealth) that continues its legacy.
+
+> [!NOTE]
+> **Optional Reddit account login (NSFW search only)**
+>
+> Reddit no longer returns NSFW posts or communities in search for logged-out users, even with "Show NSFW content" enabled. To get them back, you can log in under **Preferences → Reddit account**.
+>
+> - Only needed if you want NSFW results in search. Everything else works without an account.
+> - Only search requests use your account; browsing, subreddits, posts, comments and user pages stay anonymous.
+> - Your searches become linked to that account and it may be rate limited or banned, so use a throwaway account with mature content enabled in its Reddit settings.
+> - The session is stored encrypted on the device and excluded from backups. Logging out only removes it locally.
 
 ## Features
 
