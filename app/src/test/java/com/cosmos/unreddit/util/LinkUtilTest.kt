@@ -115,6 +115,16 @@ class LinkUtilTest {
                 "https://v.redd.it/video/DASHPlaylist.mpd?f=hd",
             ),
         )
+        assertTrue(
+            LinkUtil.isRedditStreamingManifest(
+                "https://cf.v.redd.it/video/HLSPlaylist.m3u8?f=hd",
+            ),
+        )
+        assertTrue(
+            LinkUtil.isRedditStreamingManifest(
+                "https://cf.v.redd.it/video/DASHPlaylist.mpd?f=hd",
+            ),
+        )
         assertFalse(
             LinkUtil.isRedditStreamingManifest(
                 "https://example.com/video/HLSPlaylist.m3u8",
@@ -129,15 +139,35 @@ class LinkUtilTest {
     }
 
     @Test
-    fun `builds dash fallback from reddit hls preserving query`() {
+    fun `accepts reddit video cdn subdomains and rejects lookalikes`() {
+        assertTrue(LinkUtil.isRedditVideoHost("https://v.redd.it/video/CMAF_720.mp4"))
+        assertTrue(LinkUtil.isRedditVideoHost("https://cf.v.redd.it/video/HLSPlaylist.m3u8"))
+        assertTrue(
+            LinkUtil.isRedditVideoHost(
+                "https://packaged-media.redd.it/video/pb/m2-res_720p.mp4",
+            ),
+        )
+        assertFalse(LinkUtil.isRedditVideoHost("https://v.redd.it.example.com/video.mp4"))
+        assertFalse(LinkUtil.isRedditVideoHost("https://evilv.redd.it/video.mp4"))
+        assertFalse(LinkUtil.isRedditVideoHost(""))
+    }
+
+    @Test
+    fun `builds dash fallback from reddit hls preserving host and query`() {
         val inputLink: String =
             "https://v.redd.it/video/HLSPlaylist.m3u8?f=hd&a=token"
         val expectedLink: String =
             "https://v.redd.it/video/DASHPlaylist.mpd?f=hd&a=token"
+        val inputCdnLink: String =
+            "https://cf.v.redd.it/video/HLSPlaylist.m3u8?f=hd&a=token"
+        val expectedCdnLink: String =
+            "https://cf.v.redd.it/video/DASHPlaylist.mpd?f=hd&a=token"
 
         val actualLink: String? = LinkUtil.getRedditDashFallback(inputLink)
+        val actualCdnLink: String? = LinkUtil.getRedditDashFallback(inputCdnLink)
 
         assertEquals(expectedLink, actualLink)
+        assertEquals(expectedCdnLink, actualCdnLink)
     }
 
     @Test
@@ -150,6 +180,11 @@ class LinkUtilTest {
         assertNull(
             LinkUtil.getRedditDashFallback(
                 "https://example.com/video/HLSPlaylist.m3u8",
+            ),
+        )
+        assertNull(
+            LinkUtil.getRedditDashFallback(
+                "https://v.redd.it.example.com/video/HLSPlaylist.m3u8",
             ),
         )
         assertNull(LinkUtil.getRedditDashFallback(""))

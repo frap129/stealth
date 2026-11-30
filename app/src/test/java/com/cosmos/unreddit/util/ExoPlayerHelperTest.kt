@@ -20,9 +20,12 @@ class ExoPlayerHelperTest {
             playerTrackConfig("https://v.redd.it/video/HLSPlaylist.m3u8?f=hd")
         val actualDashConfig: PlayerTrackConfig =
             playerTrackConfig("https://v.redd.it/video/DASHPlaylist.mpd?f=hd")
+        val actualCdnHlsConfig: PlayerTrackConfig =
+            playerTrackConfig("https://cf.v.redd.it/video/HLSPlaylist.m3u8?f=hd")
 
         assertEquals(expectedConfig, actualHlsConfig)
         assertEquals(expectedConfig, actualDashConfig)
+        assertEquals(expectedConfig, actualCdnHlsConfig)
     }
 
     @Test

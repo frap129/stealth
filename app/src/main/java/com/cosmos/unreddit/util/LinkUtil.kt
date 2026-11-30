@@ -35,8 +35,6 @@ object LinkUtil {
     private const val REDDIT_PREVIEW_DOMAIN: String = "preview.redd.it"
     private const val GIF_PATH_EXTENSION: String = ".gif"
     private const val ANIMATED_MP4_FORMAT: String = "mp4"
-    private val REDDIT_VIDEO_HOSTS: Set<String> =
-        setOf(REDDIT_VIDEO_HOST, REDDIT_PACKAGED_MEDIA_HOST)
 
     val String.https: String
         get() = this.replace(HTTP_REGEX, "https")
@@ -93,23 +91,30 @@ object LinkUtil {
     }
 
     fun isRedditVideoHost(link: String): Boolean =
-        link.toHttpUrlOrNull()?.host in REDDIT_VIDEO_HOSTS
+        link.toHttpUrlOrNull()?.isRedditVideoHost() == true
 
     fun isRedditStreamingManifest(link: String): Boolean {
         val url = link.toHttpUrlOrNull() ?: return false
-        if (url.host !in REDDIT_VIDEO_HOSTS) return false
+        if (!url.isRedditVideoHost()) return false
         return url.encodedPath.endsWith(MANIFEST_MPD_EXTENSION, ignoreCase = true) ||
             url.encodedPath.endsWith(MANIFEST_HLS_EXTENSION, ignoreCase = true)
     }
 
     fun getRedditDashFallback(link: String): String? {
         val url = link.toHttpUrlOrNull() ?: return null
-        if (url.host != REDDIT_VIDEO_HOST) return null
+        if (!url.isRedditVideoManifestHost()) return null
         if (!url.encodedPath.endsWith(HLS_PLAYLIST_NAME, ignoreCase = true)) return null
         // Reddit accepts the same signed query on the DASH manifest.
         val dashPath = url.encodedPath.dropLast(HLS_PLAYLIST_NAME.length) + DASH_PLAYLIST_NAME
         return url.newBuilder().encodedPath(dashPath).build().toString()
     }
+
+    private fun HttpUrl.isRedditVideoHost(): Boolean =
+        isRedditVideoManifestHost() || host == REDDIT_PACKAGED_MEDIA_HOST ||
+            host.endsWith(".$REDDIT_PACKAGED_MEDIA_HOST")
+
+    private fun HttpUrl.isRedditVideoManifestHost(): Boolean =
+        host == REDDIT_VIDEO_HOST || host.endsWith(".$REDDIT_VIDEO_HOST")
 
     fun isRedditPreviewUrl(link: String): Boolean {
         val url: HttpUrl = link.toHttpUrlOrNull() ?: return false

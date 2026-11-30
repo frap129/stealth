@@ -1129,6 +1129,36 @@ class GraphQlPostMapperTest {
     }
 
     @Test
+    fun `prefers reddit cdn hls manifest over scrubber`() {
+        val inputHlsUrl: String =
+            "https://cf.v.redd.it/video/HLSPlaylist.m3u8?f=hd&a=token"
+        val inputScrubberUrl: String = "https://v.redd.it/video/CMAF_96.mp4"
+        val inputNode: GraphQlPostNode =
+            GraphQlPostNode(
+                id = "t3_video",
+                postTitle = "A video",
+                permalink = "/r/Android/comments/video/a_video/",
+                url = "https://v.redd.it/video",
+                domain = "v.redd.it",
+                createdAt = CREATED_AT,
+                media =
+                    GraphQlMedia(
+                        streaming =
+                            GraphQlStreaming(
+                                hlsUrl = inputHlsUrl,
+                                scrubberMediaUrl = inputScrubberUrl,
+                                dimensions = GraphQlDimensions(width = 1080, height = 1920),
+                            ),
+                    ),
+            )
+        val actualPost: PostData = GraphQlPostMapper().toPostData(inputNode)
+        val actualVideo: RedditVideoPreview =
+            requireNotNull(requireNotNull(actualPost.media).redditVideoPreview)
+
+        assertEquals(inputHlsUrl, actualVideo.fallbackUrl)
+    }
+
+    @Test
     fun `falls back to dash when hls is unusable`() {
         val inputDashUrl: String = "https://v.redd.it/video/DASHPlaylist.mpd?f=hd"
         val inputHlsUrls: List<String?> =
