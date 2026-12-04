@@ -2,8 +2,10 @@ package com.cosmos.unreddit.data.repository
 
 import androidx.paging.PagingSource
 import com.cosmos.unreddit.data.local.RedditDatabase
+import com.cosmos.unreddit.data.local.dao.SubscriptionDao
 import com.cosmos.unreddit.data.model.Sort
 import com.cosmos.unreddit.data.model.Sorting
+import com.cosmos.unreddit.data.remote.api.reddit.BannedSubredditNotifier
 import com.cosmos.unreddit.data.remote.api.reddit.model.Child
 import com.cosmos.unreddit.data.remote.api.reddit.model.Listing
 import com.cosmos.unreddit.data.remote.api.reddit.model.ListingData
@@ -12,8 +14,14 @@ import com.cosmos.unreddit.data.remote.api.reddit.model.PostData
 import com.cosmos.unreddit.data.remote.api.reddit.source.BaseRedditSource
 import com.cosmos.unreddit.data.remote.datasource.SmartPostListDataSource
 import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -42,6 +50,8 @@ class PostListRepositoryTest {
                 mockDatabase,
                 UnconfinedTestDispatcher(testScheduler),
                 UnconfinedTestDispatcher(testScheduler),
+                backgroundScope,
+                BannedSubredditNotifier(),
             )
         val inputSorting: Sorting = Sorting(Sort.HOT)
 
@@ -58,6 +68,31 @@ class PostListRepositoryTest {
             listOf("pinned", "recent"),
             actualSubredditPage.data.map { (it as PostChild).data.name },
         )
+    }
+
+    @Test
+    fun `banned subreddit notifications remove the subscription`() = runTest {
+        val mockSource: BaseRedditSource = mockk()
+        val mockSubscriptionDao: SubscriptionDao = mockk(relaxed = true)
+        val mockDatabase: RedditDatabase = mockk(relaxed = true)
+        every { mockDatabase.subscriptionDao() } returns mockSubscriptionDao
+        val inputNotifier: BannedSubredditNotifier = BannedSubredditNotifier()
+        val inputScope: CoroutineScope =
+            CoroutineScope(UnconfinedTestDispatcher(testScheduler) + SupervisorJob())
+
+        PostListRepository(
+            mockSource,
+            mockDatabase,
+            UnconfinedTestDispatcher(testScheduler),
+            UnconfinedTestDispatcher(testScheduler),
+            inputScope,
+            inputNotifier,
+        )
+        inputNotifier.notifyBanned("MonsterFuta")
+        advanceUntilIdle()
+
+        coVerify { mockSubscriptionDao.deleteFromName("MonsterFuta") }
+        inputScope.cancel()
     }
 
     private suspend fun loadPage(

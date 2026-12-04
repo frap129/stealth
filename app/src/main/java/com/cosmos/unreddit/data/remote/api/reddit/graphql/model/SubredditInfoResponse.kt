@@ -25,6 +25,7 @@ data class GraphQlSubredditInfo(
     val description: GraphQlContent? = null,
     val isNsfw: Boolean = false,
     val isQuarantined: Boolean = false,
+    val forbiddenReason: String? = null,
     val subscribersCount: Double? = null,
     val communityStats: GraphQlCommunityStats? = null,
     val styles: GraphQlSubredditStyles? = null,

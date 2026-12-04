@@ -2,6 +2,7 @@ package com.cosmos.unreddit.data.remote.api.reddit.source
 
 import com.cosmos.unreddit.data.model.Sort
 import com.cosmos.unreddit.data.model.TimeSorting
+import com.cosmos.unreddit.data.remote.api.reddit.BannedSubredditNotifier
 import com.cosmos.unreddit.data.remote.api.reddit.graphql.GraphQlExecutor
 import com.cosmos.unreddit.data.remote.api.reddit.graphql.GraphQlOperation
 import com.cosmos.unreddit.data.remote.api.reddit.graphql.RedditGraphQlOperations
@@ -13,7 +14,9 @@ import com.cosmos.unreddit.data.remote.api.reddit.model.MoreChild
 import com.cosmos.unreddit.data.remote.api.reddit.model.PostChild
 import com.squareup.moshi.Moshi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -25,6 +28,7 @@ import java.io.IOException
 class RedditSourceTest {
     private val moshi: Moshi = Moshi.Builder().build()
     private lateinit var executor: FakeGraphQlExecutor
+    private lateinit var bannedSubredditNotifier: BannedSubredditNotifier
 
     @Test
     fun `getSubreddit sends feed ids to posts by ids in feed order`() =
@@ -122,6 +126,66 @@ class RedditSourceTest {
 
             assertTrue(actualListing.data.children.isEmpty())
             assertNull(actualListing.data.after)
+        }
+
+    @Test
+    fun `getSubreddit notifies when an empty feed belongs to a banned subreddit`() =
+        runTest {
+            val source =
+                createSource(
+                    subredditFeedJson(emptyList(), null),
+                    subredditInfoJson("UnavailableSubreddit", "BANNED"),
+                )
+
+            val actualListing = source.getSubreddit("MonsterFuta", Sort.HOT, null, null)
+
+            assertTrue(actualListing.data.children.isEmpty())
+            assertEquals("MonsterFuta", bannedSubredditNotifier.banned.first())
+        }
+
+    @Test
+    fun `getSubreddit drops recommendations and notifies for a banned subreddit`() =
+        runTest {
+            val source =
+                createSource(
+                    subredditFeedJson(listOf("t3_foreign"), "t3_cursor"),
+                    postsByIdsJson(postJson("t3_foreign", "Foreign", subreddit = "wallstreetbets")),
+                    subredditInfoJson("UnavailableSubreddit", "BANNED"),
+                )
+
+            val actualListing = source.getSubreddit("MonsterFuta", Sort.TOP, TimeSorting.ALL, null)
+
+            assertTrue(actualListing.data.children.isEmpty())
+            assertNull(actualListing.data.after)
+            assertEquals("MonsterFuta", bannedSubredditNotifier.banned.first())
+        }
+
+    @Test
+    fun `getSubreddit does not notify for a private subreddit`() =
+        runTest {
+            val source =
+                createSource(
+                    subredditFeedJson(emptyList(), null),
+                    subredditInfoJson("UnavailableSubreddit", "PRIVATE"),
+                )
+
+            source.getSubreddit("MonsterFuta", Sort.HOT, null, null)
+
+            assertNull(withTimeoutOrNull(1) { bannedSubredditNotifier.banned.first() })
+        }
+
+    @Test
+    fun `getSubreddit does not notify for an available subreddit`() =
+        runTest {
+            val source =
+                createSource(
+                    subredditFeedJson(emptyList(), null),
+                    subredditInfoJson("Subreddit", null),
+                )
+
+            source.getSubreddit("Android", Sort.HOT, null, null)
+
+            assertNull(withTimeoutOrNull(1) { bannedSubredditNotifier.banned.first() })
         }
 
     @Test
@@ -900,7 +964,8 @@ class RedditSourceTest {
 
     private fun createSource(vararg responses: String): RedditSource {
         executor = FakeGraphQlExecutor(*responses)
-        return RedditSource(executor, moshi, Dispatchers.Unconfined)
+        bannedSubredditNotifier = BannedSubredditNotifier()
+        return RedditSource(executor, moshi, Dispatchers.Unconfined, bannedSubredditNotifier)
     }
 
     private fun postsByIdsJson(vararg posts: String): String =
@@ -930,6 +995,14 @@ class RedditSourceTest {
             }}}}
             """.trimIndent()
     }
+
+    private fun subredditInfoJson(typename: String, forbiddenReason: String?): String =
+        """
+            {"data":{"subredditInfoByName":{
+              "__typename":"$typename",
+              "forbiddenReason":${forbiddenReason.jsonValue()}
+            }}}
+            """.trimIndent()
 
     private fun popularFeedJson(ids: List<String>, endCursor: String?): String {
         val edges: String = ids.joinToString(",") { """{"node":{"groupId":"$it"}}""" }

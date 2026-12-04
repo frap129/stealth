@@ -14,6 +14,9 @@ abstract class SubscriptionDao : BaseDao<Subscription> {
     @Query("DELETE FROM subscription WHERE profile_id = :profileId")
     abstract suspend fun deleteFromProfile(profileId: Int)
 
+    /** Removes a globally banned subreddit from every profile. */
+    @Query("DELETE FROM subscription WHERE name = :name")
+    abstract suspend fun deleteFromName(name: String)
     @Query("SELECT * FROM subscription WHERE profile_id = :profileId")
     abstract fun getSubscriptionsFromProfile(profileId: Int): Flow<List<Subscription>>
 

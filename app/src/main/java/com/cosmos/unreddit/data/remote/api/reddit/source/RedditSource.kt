@@ -2,6 +2,7 @@ package com.cosmos.unreddit.data.remote.api.reddit.source
 
 import com.cosmos.unreddit.data.model.Sort
 import com.cosmos.unreddit.data.model.TimeSorting
+import com.cosmos.unreddit.data.remote.api.reddit.BannedSubredditNotifier
 import com.cosmos.unreddit.data.remote.api.reddit.graphql.GraphQlExecutor
 import com.cosmos.unreddit.data.remote.api.reddit.graphql.RedditGraphQlOperations
 import com.cosmos.unreddit.data.remote.api.reddit.graphql.mapper.GraphQlCommentMapper
@@ -11,12 +12,14 @@ import com.cosmos.unreddit.data.remote.api.reddit.graphql.mapper.GraphQlUserMapp
 import com.cosmos.unreddit.data.remote.api.reddit.graphql.model.CommunityPickerSearchResponse
 import com.cosmos.unreddit.data.remote.api.reddit.graphql.model.GraphQlComment
 import com.cosmos.unreddit.data.remote.api.reddit.graphql.model.GraphQlError
+import com.cosmos.unreddit.data.remote.api.reddit.graphql.model.GraphQlFeedEdge
 import com.cosmos.unreddit.data.remote.api.reddit.graphql.model.GraphQlFeedElements
 import com.cosmos.unreddit.data.remote.api.reddit.graphql.model.GraphQlFeedRoot
 import com.cosmos.unreddit.data.remote.api.reddit.graphql.model.GraphQlPageInfo
 import com.cosmos.unreddit.data.remote.api.reddit.graphql.model.GraphQlPostInfo
 import com.cosmos.unreddit.data.remote.api.reddit.graphql.model.GraphQlPostNode
 import com.cosmos.unreddit.data.remote.api.reddit.graphql.model.GraphQlSubmittedComment
+import com.cosmos.unreddit.data.remote.api.reddit.graphql.model.GraphQlSubredditInfo
 import com.cosmos.unreddit.data.remote.api.reddit.graphql.model.LiveCommentsByIdsResponse
 import com.cosmos.unreddit.data.remote.api.reddit.graphql.model.PopularFeedData
 import com.cosmos.unreddit.data.remote.api.reddit.graphql.model.PopularFeedResponse
@@ -56,6 +59,7 @@ class RedditSource @Inject constructor(
     private val client: GraphQlExecutor,
     @RedditMoshi moshi: Moshi,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+    private val bannedSubredditNotifier: BannedSubredditNotifier,
 ) : BaseRedditSource {
 
     private val postMapper: GraphQlPostMapper = GraphQlPostMapper()
@@ -112,22 +116,17 @@ class RedditSource @Inject constructor(
         val data = requireData(response.data, response.errors)
         val feed = requireField(data.subredditV3, response.errors, "Missing subreddit feed")
         val elements = requireField(feed.elements, response.errors, "Missing feed elements")
-        postsListing(elements, useHasNextPage = false).onlyFromSubreddit(subreddit)
+        val listing: Listing = postsListing(elements, useHasNextPage = false).onlyFromSubreddit(subreddit)
+        if (listing.data.children.isEmpty() && !elements.hasSortCell()) {
+            notifyIfBanned(subreddit)
+        }
+        listing
     }
 
     override suspend fun getSubredditInfo(subreddit: String): Child = withContext(ioDispatcher) {
-        val variables =
-            mapOf(
-                "subredditName" to subreddit,
-                "includeRecapFields" to false,
-                "includeDevvitData" to false,
-            )
-        val response: SubredditInfoResponse =
-            parse(subredditInfoAdapter, client.execute(RedditGraphQlOperations.SubredditInfoByName, variables))
-        val data = requireData(response.data, response.errors)
-        val info = requireField(data.subredditInfoByName, response.errors, "Missing subreddit info")
+        val (info, errors) = subredditInfo(subreddit)
         if (info.typename != null && info.typename != SUBREDDIT_TYPENAME) {
-            throw IOException(graphQlErrorMessage(response.errors, "Subreddit unavailable"))
+            throw IOException(graphQlErrorMessage(errors, "Subreddit unavailable"))
         }
         AboutChild(subredditMapper.toAboutData(info))
     }
@@ -510,6 +509,35 @@ class RedditSource @Inject constructor(
         )
     }
 
+    private suspend fun subredditInfo(subreddit: String): Pair<GraphQlSubredditInfo, List<GraphQlError>?> {
+        val variables =
+            mapOf(
+                "subredditName" to subreddit,
+                "includeRecapFields" to false,
+                "includeDevvitData" to false,
+            )
+        val response: SubredditInfoResponse =
+            parse(subredditInfoAdapter, client.execute(RedditGraphQlOperations.SubredditInfoByName, variables))
+        val data = requireData(response.data, response.errors)
+        val info = requireField(data.subredditInfoByName, response.errors, "Missing subreddit info")
+        return info to response.errors
+    }
+
+    private suspend fun notifyIfBanned(subreddit: String) {
+        val info: GraphQlSubredditInfo =
+            try {
+                subredditInfo(subreddit).first
+            } catch (exception: IOException) {
+                return
+            }
+        if (info.typename == UNAVAILABLE_SUBREDDIT_TYPENAME && info.forbiddenReason == BANNED_FORBIDDEN_REASON) {
+            bannedSubredditNotifier.notifyBanned(subreddit)
+        }
+    }
+
+    private fun GraphQlFeedElements.hasSortCell(): Boolean =
+        edges.any { edge: GraphQlFeedEdge -> edge.node?.groupId == SORT_CELL_GROUP_ID }
+
     private fun GraphQlPageInfo.feedCursorOrNull(): String? =
         endCursor?.takeIf { it.isNotBlank() }
 
@@ -663,6 +691,9 @@ class RedditSource @Inject constructor(
         private const val SEARCH_PRODUCT_SURFACE: String = "SEARCH"
         private const val EMPTY_RESPONSE: String = "Empty GraphQL response"
         private const val SUBREDDIT_TYPENAME: String = "Subreddit"
+        private const val UNAVAILABLE_SUBREDDIT_TYPENAME: String = "UnavailableSubreddit"
+        private const val BANNED_FORBIDDEN_REASON: String = "BANNED"
+        private const val SORT_CELL_GROUP_ID: String = "sortcell"
         private const val UNAVAILABLE_REDDITOR_TYPENAME: String = "UnavailableRedditor"
         private const val DELETED_REDDITOR_TYPENAME: String = "DeletedRedditor"
         private val NSFW_FILTERS: List<Map<String, String>> =

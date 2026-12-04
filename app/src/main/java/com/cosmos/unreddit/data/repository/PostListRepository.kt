@@ -10,6 +10,7 @@ import com.cosmos.unreddit.data.model.db.History
 import com.cosmos.unreddit.data.model.db.PostEntity
 import com.cosmos.unreddit.data.model.db.Profile
 import com.cosmos.unreddit.data.model.db.Subscription
+import com.cosmos.unreddit.data.remote.api.reddit.BannedSubredditNotifier
 import com.cosmos.unreddit.data.remote.api.reddit.model.AboutChild
 import com.cosmos.unreddit.data.remote.api.reddit.model.AboutUserChild
 import com.cosmos.unreddit.data.remote.api.reddit.model.Child
@@ -23,12 +24,15 @@ import com.cosmos.unreddit.data.remote.datasource.SearchUserDataSource
 import com.cosmos.unreddit.data.remote.datasource.SmartPostListDataSource
 import com.cosmos.unreddit.data.remote.datasource.SubredditSearchPostDataSource
 import com.cosmos.unreddit.data.remote.datasource.UserPostsDataSource
+import com.cosmos.unreddit.di.CoroutinesScopesModule.ApplicationScope
 import com.cosmos.unreddit.di.DispatchersModule.DefaultDispatcher
 import com.cosmos.unreddit.di.DispatchersModule.MainImmediateDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -37,8 +41,18 @@ class PostListRepository @Inject constructor(
     private val source: BaseRedditSource,
     private val redditDatabase: RedditDatabase,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
-    @MainImmediateDispatcher private val mainImmediateDispatcher: CoroutineDispatcher
+    @MainImmediateDispatcher private val mainImmediateDispatcher: CoroutineDispatcher,
+    @ApplicationScope applicationScope: CoroutineScope,
+    bannedSubredditNotifier: BannedSubredditNotifier,
 ) {
+
+    init {
+        applicationScope.launch {
+            bannedSubredditNotifier.banned.collect { subreddit: String ->
+                redditDatabase.subscriptionDao().deleteFromName(subreddit)
+            }
+        }
+    }
 
     fun getPost(permalink: String, sorting: Sorting): Flow<List<Listing>> = flow {
         emit(source.getPost(permalink, sort = sorting.generalSorting))
