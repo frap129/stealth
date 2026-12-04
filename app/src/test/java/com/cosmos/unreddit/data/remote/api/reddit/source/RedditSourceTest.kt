@@ -89,6 +89,42 @@ class RedditSourceTest {
         }
 
     @Test
+    fun `getSubreddit discards posts from other subreddits`() =
+        runTest {
+            val source =
+                createSource(
+                    subredditFeedJson(listOf("sortcell", "t3_foreign", "t3_local"), "t3_cursor"),
+                    postsByIdsJson(
+                        postJson("t3_foreign", "Foreign", subreddit = "wallstreetbets"),
+                        postJson("t3_local", "Local", subreddit = "Android"),
+                    ),
+                )
+
+            val actualListing = source.getSubreddit("Android", Sort.TOP, TimeSorting.ALL, null)
+
+            assertEquals(
+                listOf("t3_local"),
+                actualListing.data.children.map { (it as PostChild).data.name },
+            )
+            assertEquals("t3_cursor", actualListing.data.after)
+        }
+
+    @Test
+    fun `getSubreddit clears the cursor when every post is from another subreddit`() =
+        runTest {
+            val source =
+                createSource(
+                    subredditFeedJson(listOf("sortcell", "t3_foreign"), "t3_cursor"),
+                    postsByIdsJson(postJson("t3_foreign", "Foreign", subreddit = "wallstreetbets")),
+                )
+
+            val actualListing = source.getSubreddit("Android", Sort.TOP, TimeSorting.ALL, null)
+
+            assertTrue(actualListing.data.children.isEmpty())
+            assertNull(actualListing.data.after)
+        }
+
+    @Test
     fun `getSubreddit skips null and deleted posts by ids`() =
         runTest {
             val deletedPost: String =
@@ -870,17 +906,17 @@ class RedditSourceTest {
     private fun postsByIdsJson(vararg posts: String): String =
         """{"data":{"postsInfoByIds":[${posts.joinToString(",")}]}}"""
 
-    private fun postJson(id: String, title: String): String {
+    private fun postJson(id: String, title: String, subreddit: String = "Android"): String {
         val postId = id.removePrefix("t3_")
         return """
             {
               "__typename": "SubredditPost",
               "id": "$id",
               "postTitle": "$title",
-              "permalink": "/r/Android/comments/$postId/post/",
-              "url": "https://www.reddit.com/r/Android/comments/$postId/post/",
+              "permalink": "/r/$subreddit/comments/$postId/post/",
+              "url": "https://www.reddit.com/r/$subreddit/comments/$postId/post/",
               "createdAt": "2026-10-07T15:47:48.255000+0000",
-              "subreddit": {"name": "Android", "prefixedName": "r/Android"}
+              "subreddit": {"name": "$subreddit", "prefixedName": "r/$subreddit"}
             }
             """.trimIndent()
     }

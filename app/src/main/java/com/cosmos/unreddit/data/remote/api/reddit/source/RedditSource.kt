@@ -112,7 +112,7 @@ class RedditSource @Inject constructor(
         val data = requireData(response.data, response.errors)
         val feed = requireField(data.subredditV3, response.errors, "Missing subreddit feed")
         val elements = requireField(feed.elements, response.errors, "Missing feed elements")
-        postsListing(elements, useHasNextPage = false)
+        postsListing(elements, useHasNextPage = false).onlyFromSubreddit(subreddit)
     }
 
     override suspend fun getSubredditInfo(subreddit: String): Child = withContext(ioDispatcher) {
@@ -489,6 +489,26 @@ class RedditSource @Inject constructor(
                 null,
             ),
         )
+
+    private fun Listing.onlyFromSubreddit(subreddit: String): Listing {
+        val children: List<Child> =
+            data.children.filter { child: Child ->
+                (child as? PostChild)?.data?.subreddit?.equals(subreddit, ignoreCase = true) == true
+            }
+        if (children.size == data.children.size) {
+            return this
+        }
+        return Listing(
+            kind,
+            ListingData(
+                data.modhash,
+                children.size,
+                children,
+                if (children.isEmpty()) null else data.after,
+                data.before,
+            ),
+        )
+    }
 
     private fun GraphQlPageInfo.feedCursorOrNull(): String? =
         endCursor?.takeIf { it.isNotBlank() }
