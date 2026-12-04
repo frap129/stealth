@@ -129,14 +129,7 @@ data class PostData(
         get() = when {
             isSelf -> MediaType.NO_MEDIA
             isRedditGallery == true -> MediaType.REDDIT_GALLERY
-            isVideo -> {
-                if (media?.redditVideoPreview?.isGif == true) {
-                    MediaType.REDDIT_GIF
-                } else {
-                    MediaType.REDDIT_VIDEO
-                }
-            }
-
+            // Reddit re-hosts third-party media without audio; prefer the original host.
             domain == "imgur.com" || domain == "m.imgur.com" -> {
                 when {
                     url.contains("imgur.com/a/") -> MediaType.IMGUR_ALBUM
@@ -158,6 +151,14 @@ data class PostData(
             domain == "gfycat.com" -> MediaType.GFYCAT
             domain == "redgifs.com" -> MediaType.REDGIFS
             domain == "streamable.com" -> MediaType.STREAMABLE
+            isVideo -> {
+                if (media?.redditVideoPreview?.isGif == true) {
+                    MediaType.REDDIT_GIF
+                } else {
+                    MediaType.REDDIT_VIDEO
+                }
+            }
+
             domain == "v.redd.it" -> {
                 val redditVideo: RedditVideoPreview? = media?.redditVideoPreview
                 when {

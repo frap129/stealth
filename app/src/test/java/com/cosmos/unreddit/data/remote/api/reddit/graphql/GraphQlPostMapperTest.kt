@@ -1224,6 +1224,57 @@ class GraphQlPostMapperTest {
     }
 
     @Test
+    fun `routes a redgifs post re-hosted by reddit to the redgifs source`() {
+        val inputNode: GraphQlPostNode =
+            rehostedThirdPartyNode(
+                url = "https://www.redgifs.com/watch/defenselessspitefulatlanticspadefish",
+                domain = "redgifs.com",
+            )
+        val actualPost: PostData = GraphQlPostMapper().toPostData(inputNode)
+        assertEquals(MediaType.REDGIFS, actualPost.mediaType)
+        assertEquals(inputNode.url, actualPost.mediaUrl)
+    }
+
+    @Test
+    fun `routes other third-party posts re-hosted by reddit to their own sources`() {
+        val inputCases: List<Triple<String, String, MediaType>> =
+            listOf(
+                Triple("https://gfycat.com/abc", "gfycat.com", MediaType.GFYCAT),
+                Triple("https://streamable.com/abc", "streamable.com", MediaType.STREAMABLE),
+                Triple("https://i.imgur.com/abc.gifv", "i.imgur.com", MediaType.IMGUR_GIF),
+                Triple("https://i.imgur.com/abc.mp4", "i.imgur.com", MediaType.IMGUR_VIDEO),
+                Triple("https://imgur.com/a/abc", "imgur.com", MediaType.IMGUR_ALBUM),
+            )
+        for ((inputUrl: String, inputDomain: String, expectedType: MediaType) in inputCases) {
+            val inputNode: GraphQlPostNode = rehostedThirdPartyNode(inputUrl, inputDomain)
+            val actualPost: PostData = GraphQlPostMapper().toPostData(inputNode)
+            assertEquals(inputDomain, expectedType, actualPost.mediaType)
+            assertEquals(inputDomain, inputUrl, actualPost.mediaUrl)
+        }
+    }
+
+    private fun rehostedThirdPartyNode(url: String, domain: String): GraphQlPostNode =
+        GraphQlPostNode(
+            id = "t3_1ycqv0m",
+            postTitle = "Re-hosted",
+            permalink = "/r/videos/comments/1ycqv0m/rehosted/",
+            url = url,
+            domain = domain,
+            createdAt = CREATED_AT,
+            media =
+                GraphQlMedia(
+                    streaming =
+                        GraphQlStreaming(
+                            dashUrl = "https://v.redd.it/wah41td29k5i1/DASHPlaylist.mpd?v=1",
+                            hlsUrl = "https://v.redd.it/wah41td29k5i1/HLSPlaylist.m3u8?v=1",
+                            scrubberMediaUrl = "https://v.redd.it/wah41td29k5i1/CMAF_96.mp4",
+                            duration = 14,
+                            isGif = true,
+                        ),
+                ),
+        )
+
+    @Test
     fun `parses a zulu timestamp with a short fraction`() {
         val inputNode: GraphQlPostNode =
             GraphQlPostNode(
