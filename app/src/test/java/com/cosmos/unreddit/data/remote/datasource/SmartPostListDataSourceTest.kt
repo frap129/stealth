@@ -177,6 +177,93 @@ class SmartPostListDataSourceTest {
         )
     }
 
+    @Test
+    fun `home hot ranks recent active posts above stale top posts`() = runTest {
+        val inputNow: Long = 100 * HOUR
+        val inputPosts: Map<String, List<PostData>> =
+            mapOf(
+                "slow" to
+                    listOf(
+                        postData("slow_stale", score = 50, comments = 10, created = inputNow - 72 * HOUR),
+                        postData("slow_recent", score = 40, comments = 10, created = inputNow - 1 * HOUR),
+                    ),
+                "busy" to
+                    listOf(
+                        postData("busy_recent", score = 400, comments = 100, created = inputNow - 2 * HOUR),
+                        postData("busy_old", score = 500, comments = 100, created = inputNow - 30 * HOUR),
+                    ),
+            )
+
+        val actualNames: List<String> = loadNames(inputPosts, Sorting(Sort.HOT), inputNow)
+
+        assertEquals(
+            listOf("slow_recent", "busy_recent", "busy_old", "slow_stale"),
+            actualNames,
+        )
+    }
+
+    @Test
+    fun `home hot does not bury small subreddits`() = runTest {
+        val inputNow: Long = 100 * HOUR
+        val inputPosts: Map<String, List<PostData>> =
+            mapOf(
+                "small" to
+                    listOf(
+                        postData("small_hit", score = 60, comments = 20, created = inputNow - 3 * HOUR),
+                        postData("small_avg", score = 10, comments = 2, created = inputNow - 3 * HOUR),
+                    ),
+                "huge" to
+                    listOf(
+                        postData("huge_avg", score = 5000, comments = 500, created = inputNow - 3 * HOUR),
+                        postData("huge_avg2", score = 5000, comments = 500, created = inputNow - 3 * HOUR),
+                    ),
+            )
+
+        val actualNames: List<String> = loadNames(inputPosts, Sorting(Sort.HOT), inputNow)
+
+        assertEquals("small_hit", actualNames.first())
+    }
+
+    @Test
+    fun `subreddit hot keeps source order`() = runTest {
+        val inputNow: Long = 100 * HOUR
+        val inputPosts: Map<String, List<PostData>> =
+            mapOf(
+                "a" to
+                    listOf(
+                        postData("first", score = 1, created = inputNow - 72 * HOUR),
+                        postData("second", score = 1000, created = inputNow),
+                    ),
+            )
+
+        val actualNames: List<String> = loadNames(inputPosts, Sorting(Sort.HOT), inputNow)
+
+        assertEquals(listOf("first", "second"), actualNames)
+    }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.loadNames(
+        postsBySubreddit: Map<String, List<PostData>>,
+        sorting: Sorting,
+        now: Long,
+    ): List<String> {
+        val inputDataSource =
+            SmartPostListDataSource(
+                sourceWithPosts(postsBySubreddit),
+                postsBySubreddit.keys.toList(),
+                sorting,
+                Dispatchers.Default,
+                UnconfinedTestDispatcher(testScheduler),
+                nowSeconds = { now },
+            )
+        val actualResult =
+            inputDataSource.load(
+                PagingSource.LoadParams.Refresh<List<String>>(null, 25, false),
+            )
+        assertTrue(actualResult is PagingSource.LoadResult.Page<*, *>)
+        val actualPage = actualResult as PagingSource.LoadResult.Page<List<String>, Child>
+        return actualPage.data.map { (it as PostChild).data.name }
+    }
+
     private fun sourceWithPosts(postsBySubreddit: Map<String, List<PostData>>): BaseRedditSource =
         object : BaseRedditSource by unimplementedSource() {
             override suspend fun getSubreddit(
@@ -264,9 +351,16 @@ class SmartPostListDataSourceTest {
 
     private fun unsupported(): Nothing = throw UnsupportedOperationException()
 
+    private companion object {
+        const val HOUR: Long = 3600
+    }
+
     private fun postData(
         id: String,
         isStickied: Boolean = false,
+        score: Int = 0,
+        comments: Int = 0,
+        created: Long = 0,
     ): PostData =
         PostData(
             subreddit = "subreddit",
@@ -281,7 +375,7 @@ class SmartPostListDataSourceTest {
             flair = null,
             authorFlair = null,
             galleryData = null,
-            score = 0,
+            score = score,
             hint = null,
             isSelf = false,
             crossposts = null,
@@ -296,11 +390,11 @@ class SmartPostListDataSourceTest {
             isLocked = false,
             distinguished = null,
             author = "author",
-            commentsNumber = 0,
+            commentsNumber = comments,
             permalink = "/r/subreddit/comments/$id",
             isStickied = isStickied,
             url = "https://example.com/$id",
-            created = 0,
+            created = created,
             media = null,
             mediaMetadata = null,
             isRedditGallery = null,

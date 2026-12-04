@@ -7,6 +7,7 @@ import com.cosmos.unreddit.data.model.Sorting
 import com.cosmos.unreddit.data.remote.api.reddit.model.Child
 import com.cosmos.unreddit.data.remote.api.reddit.model.Listing
 import com.cosmos.unreddit.data.remote.api.reddit.model.PostChild
+import com.cosmos.unreddit.data.remote.api.reddit.model.PostData
 import com.cosmos.unreddit.data.remote.api.reddit.source.BaseRedditSource
 import com.cosmos.unreddit.util.extension.interlace
 import com.squareup.moshi.JsonDataException
@@ -19,6 +20,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 import java.io.IOException
+import kotlin.math.pow
 
 class SmartPostListDataSource(
     private val source: BaseRedditSource,
@@ -27,6 +29,7 @@ class SmartPostListDataSource(
     private val defaultDispatcher: CoroutineDispatcher,
     @Suppress("UNUSED_PARAMETER") mainImmediateDispatcher: CoroutineDispatcher,
     private val excludePinnedPosts: Boolean = false,
+    private val nowSeconds: () -> Long = { System.currentTimeMillis() / 1000 },
 ) : PagingSource<List<String>, Child>() {
 
     override val keyReuseSupported: Boolean = true
@@ -103,13 +106,44 @@ class SmartPostListDataSource(
             Sort.NEW -> flatten().sortedByDescending { (it as PostChild).data.created }
             // If sorting is set to TOP, simply flatten the lists and sort the posts by score
             Sort.TOP -> flatten().sortedByDescending { (it as PostChild).data.score }
+            Sort.HOT -> if (size > 1) sortByTrending(nowSeconds()) else interlace()
             // For all the other sorting methods, interlace the lists to have a consistent result
             // [['a', 'b', 'c'], ['e', 'f', 'g'], ['h', 'i']] ==> ['a', 'e', 'h', 'b', 'f', 'i', 'c', 'g']
             else -> interlace()
         }
     }
 
+    // Activity is normalized by each subreddit's median so small communities can compete,
+    // then decayed by age so engagement per hour outweighs accumulated engagement.
+    private fun List<List<Child>>.sortByTrending(now: Long): List<Child> {
+        return flatMap { children ->
+            val posts = children.map { (it as PostChild).data }
+            val baseline = posts.map { it.activity() }.median().coerceAtLeast(1.0)
+            children.zip(posts) { child, post ->
+                val ageHours = (now - post.created).coerceAtLeast(0) / SECONDS_PER_HOUR
+                val trending = (post.activity() / baseline) / (ageHours + AGE_OFFSET_HOURS).pow(GRAVITY)
+                child to trending
+            }
+        }
+            .sortedByDescending { it.second }
+            .map { it.first }
+    }
+
+    private fun PostData.activity(): Double =
+        score.coerceAtLeast(0) + COMMENT_WEIGHT * commentsNumber.coerceAtLeast(0)
+
+    private fun List<Double>.median(): Double {
+        if (isEmpty()) return 0.0
+        val sorted = sorted()
+        val middle = sorted.size / 2
+        return if (sorted.size % 2 == 0) (sorted[middle - 1] + sorted[middle]) / 2 else sorted[middle]
+    }
+
     companion object {
         private const val MAX_CONCURRENT_REQUESTS = 4
+        private const val COMMENT_WEIGHT = 2.0
+        private const val SECONDS_PER_HOUR = 3600.0
+        private const val AGE_OFFSET_HOURS = 2.0
+        private const val GRAVITY = 1.2
     }
 }
