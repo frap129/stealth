@@ -304,6 +304,44 @@ class GraphQlCommentMapperTest {
     }
 
     @Test
+    fun `maps a removed comment to placeholder text`() {
+        val inputComment: GraphQlComment =
+            GraphQlComment(
+                typename = "Comment",
+                id = "t1_removed",
+                createdAt = CREATED_AT,
+                score = 1172,
+                isRemoved = true,
+            )
+        val inputForest: CommentForest =
+            createForest(
+                trees =
+                    listOf(
+                        CommentTree(
+                            depth = 0,
+                            parentId = null,
+                            childCount = 0,
+                            more = null,
+                            node = inputComment,
+                        ),
+                    ),
+            )
+        val inputMapper: GraphQlCommentMapper = GraphQlCommentMapper()
+        val actualChildren = inputMapper.toChildren(
+            inputForest,
+            POST_ID,
+            POST_TITLE,
+            POST_PERMALINK,
+            SUBREDDIT,
+        )
+        val actualComment = (actualChildren.single() as CommentChild).data
+        assertEquals(REMOVED_COMMENT_AUTHOR, actualComment.author)
+        assertEquals(REMOVED_COMMENT_BODY, actualComment.bodyHtml)
+        assertEquals(1172, actualComment.score)
+        assertEquals(EXPECTED_CREATED_AT_SECONDS, actualComment.created)
+    }
+
+    @Test
     fun `maps a missing edited timestamp to not edited`() {
         val inputForest: CommentForest =
             createForest(
@@ -751,5 +789,7 @@ class GraphQlCommentMapperTest {
         private const val EXPECTED_CREATED_AT_SECONDS: Long = 1791388068L
         private const val EXPECTED_EDITED_AT_SECONDS: Long = 1791474468L
         private const val NOT_EDITED: Long = -1L
+        private const val REMOVED_COMMENT_AUTHOR: String = "[removed]"
+        private const val REMOVED_COMMENT_BODY: String = "<p>[removed]</p>"
     }
 }

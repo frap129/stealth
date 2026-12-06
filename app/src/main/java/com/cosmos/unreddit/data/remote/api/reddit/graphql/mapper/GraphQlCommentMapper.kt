@@ -157,10 +157,20 @@ class GraphQlCommentMapper @Inject constructor() {
         authorFlairRichText = null,
         linkId = context.postId,
         replies = replies,
-        author = comment.authorInfo?.name.orEmpty(),
+        author =
+            if (comment.isRemoved) {
+                REMOVED_COMMENT_AUTHOR
+            } else {
+                comment.authorInfo?.name.orEmpty()
+            },
         score = comment.score,
         awardings = emptyList(),
-        bodyHtml = RichTextHtmlConverter.toHtml(comment.content).orEmpty(),
+        bodyHtml =
+            if (comment.isRemoved) {
+                REMOVED_COMMENT_BODY_HTML
+            } else {
+                RichTextHtmlConverter.toHtml(comment.content).orEmpty()
+            },
         edited = comment.editedAt?.let { GraphQlTimestamp.toEpochSeconds(it) } ?: NOT_EDITED,
         isSubmitter = comment.isOP,
         stickied = comment.isStickied,
@@ -223,5 +233,7 @@ class GraphQlCommentMapper @Inject constructor() {
         private const val MORE_NAME: String = "more"
         private const val NOT_EDITED: Long = -1L
         private const val DELETED_COMMENT_TYPENAME: String = "DeletedComment"
+        private const val REMOVED_COMMENT_AUTHOR: String = "[removed]"
+        private const val REMOVED_COMMENT_BODY_HTML: String = "<p>[removed]</p>"
     }
 }
