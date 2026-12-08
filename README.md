@@ -4,19 +4,20 @@
 
 Stealth is an account-free, privacy-oriented, and feature-rich Reddit client. 
 
-It provides features from Reddit, without the need for an account. Browsing is always anonymous.
+It provides features from Reddit, without the need for an account. Browsing is anonymous by default.
 
 > [!IMPORTANT]
 > This is an unofficial fork of [Stealth](https://gitlab.com/cosmosapps/stealth) that continues its legacy.
 
 > [!NOTE]
-> **Optional Reddit account login (NSFW search only)**
+> **Optional Reddit account login (NSFW search and restricted content)**
 >
-> Reddit no longer returns NSFW posts or communities in search for logged-out users, even with "Show NSFW content" enabled. To get them back, you can log in under **Preferences → Reddit account**.
+> Reddit no longer returns NSFW posts or communities in search for logged-out users, even with "Show NSFW content" enabled, and it hides age-restricted communities (for example alcohol-related subreddits) from logged-out users entirely. To get them back, you can log in under **Preferences → Reddit account**.
 >
-> - Only needed if you want NSFW results in search. Everything else works without an account.
-> - Only search requests use your account; browsing, subreddits, posts, comments and user pages stay anonymous.
-> - Your searches become linked to that account and it may be rate limited or banned, so use a throwaway account with mature content enabled in its Reddit settings.
+> - Only needed for NSFW search results or restricted content. Everything else works without an account.
+> - Search requests use your account. Subreddits and posts are always loaded anonymously first, and your account is only used when Reddit refuses them anonymously. Everything else stays anonymous.
+> - Without a login, Stealth warns you when a subreddit or post may need one. Restricted content may also require an age-verified account.
+> - Those requests become linked to that account and it may be rate limited or banned, so use a throwaway account with mature content enabled in its Reddit settings.
 > - The session is stored encrypted on the device and excluded from backups. Logging out only removes it locally.
 
 ## Features
