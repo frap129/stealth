@@ -4,6 +4,7 @@ import android.content.Context
 import com.cosmos.unreddit.data.remote.api.gfycat.GfycatApi
 import com.cosmos.unreddit.data.remote.api.imgur.ImgurApi
 import com.cosmos.unreddit.data.remote.api.imgur.adapter.AlbumDataAdapter
+import com.cosmos.unreddit.data.remote.api.reddit.BannedSubredditNotifier
 import com.cosmos.unreddit.data.remote.api.reddit.RedditAuthInterceptor
 import com.cosmos.unreddit.data.remote.api.reddit.RedditSearchApi
 import com.cosmos.unreddit.data.remote.api.reddit.RedditUserAuthInterceptor
@@ -12,6 +13,7 @@ import com.cosmos.unreddit.data.remote.api.reddit.adapter.MediaMetadataAdapter
 import com.cosmos.unreddit.data.remote.api.reddit.adapter.NullToEmptyStringAdapter
 import com.cosmos.unreddit.data.remote.api.reddit.adapter.RepliesAdapter
 import com.cosmos.unreddit.data.remote.api.reddit.auth.RedditTlsFactory
+import com.cosmos.unreddit.data.remote.api.reddit.auth.UserTokenManager
 import com.cosmos.unreddit.data.remote.api.reddit.graphql.GraphQlExecutor
 import com.cosmos.unreddit.data.remote.api.reddit.graphql.RedditGraphQlClient
 import com.cosmos.unreddit.data.remote.api.reddit.graphql.RedditGraphQlHeadersInterceptor
@@ -22,6 +24,7 @@ import com.cosmos.unreddit.data.remote.api.reddit.model.ChildType
 import com.cosmos.unreddit.data.remote.api.reddit.model.CommentChild
 import com.cosmos.unreddit.data.remote.api.reddit.model.MoreChild
 import com.cosmos.unreddit.data.remote.api.reddit.model.PostChild
+import com.cosmos.unreddit.data.remote.api.reddit.source.RedditSource
 import com.cosmos.unreddit.data.remote.api.redgifs.RedgifsApi
 import com.cosmos.unreddit.data.remote.api.streamable.StreamableApi
 import com.cosmos.unreddit.di.DispatchersModule.IoDispatcher
@@ -69,6 +72,14 @@ object NetworkModule {
     @Qualifier
     @Retention(AnnotationRetention.BINARY)
     annotation class RedditUserOkHttp
+
+    @Qualifier
+    @Retention(AnnotationRetention.BINARY)
+    annotation class RedditUserGqlOkHttp
+
+    @Qualifier
+    @Retention(AnnotationRetention.BINARY)
+    annotation class UserRedditSource
 
     @RedditMoshi
     @Provides
@@ -173,6 +184,35 @@ object NetworkModule {
             .client(okHttpClient)
             .build()
             .create(RedditSearchApi::class.java)
+
+    @RedditUserGqlOkHttp
+    @Provides
+    @Singleton
+    fun provideRedditUserGqlOkHttpClient(
+        userTokenManager: UserTokenManager,
+        graphQlHeadersInterceptor: RedditGraphQlHeadersInterceptor,
+    ): OkHttpClient =
+        OkHttpClient
+            .Builder()
+            .sslSocketFactory(RedditTlsFactory.socketFactory(), RedditTlsFactory.trustManager())
+            .protocols(listOf(Protocol.HTTP_1_1))
+            .addInterceptor(RedditUserAuthInterceptor(userTokenManager, RedditGraphQlHeadersInterceptor.GRAPHQL_HOST))
+            .addInterceptor(graphQlHeadersInterceptor)
+            .connectTimeout(TIMEOUT.first, TIMEOUT.second)
+            .readTimeout(TIMEOUT.first, TIMEOUT.second)
+            .writeTimeout(TIMEOUT.first, TIMEOUT.second)
+            .build()
+
+    @UserRedditSource
+    @Provides
+    @Singleton
+    fun provideUserRedditSource(
+        @RedditUserGqlOkHttp okHttpClient: OkHttpClient,
+        @RedditMoshi moshi: Moshi,
+        @IoDispatcher ioDispatcher: CoroutineDispatcher,
+        bannedSubredditNotifier: BannedSubredditNotifier,
+    ): RedditSource =
+        RedditSource(RedditGraphQlClient(okHttpClient, moshi, ioDispatcher), moshi, ioDispatcher, bannedSubredditNotifier)
 
     @GenericOkHttp
     @Provides
