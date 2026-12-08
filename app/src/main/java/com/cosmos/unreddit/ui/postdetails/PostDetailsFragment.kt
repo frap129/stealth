@@ -20,6 +20,8 @@ import androidx.recyclerview.widget.RecyclerView.Adapter.StateRestorationPolicy.
 import androidx.transition.Slide
 import androidx.transition.TransitionManager
 import com.cosmos.unreddit.R
+import com.cosmos.unreddit.data.remote.api.reddit.LoginRequiredContentException
+import com.cosmos.unreddit.ui.common.showLoginRequiredDialog
 import com.cosmos.unreddit.data.local.mapper.CommentMapper2
 import com.cosmos.unreddit.data.model.Resource
 import com.cosmos.unreddit.data.model.db.PostEntity
@@ -67,6 +69,8 @@ class PostDetailsFragment : BaseFragment(),
     }
 
     private var isLegacyNavigation: Boolean = false
+
+    private var isLoginDialogShown: Boolean = false
 
     private lateinit var postAdapter: PostAdapter
     private lateinit var commentAdapter: CommentAdapter
@@ -181,6 +185,12 @@ class PostDetailsFragment : BaseFragment(),
                 viewModel.post.collect {
                     when (it) {
                         is Resource.Success -> bindPost(it.data, false)
+                        is Resource.Error -> (it.throwable as? LoginRequiredContentException)?.let { restriction: LoginRequiredContentException ->
+                            if (!isLoginDialogShown) {
+                                isLoginDialogShown = true
+                                showLoginRequiredDialog(restriction.isLoggedIn)
+                            }
+                        }
                         else -> {
                             // ignore
                         }

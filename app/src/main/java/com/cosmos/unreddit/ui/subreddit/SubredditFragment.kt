@@ -19,6 +19,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.navigation.fragment.navArgs
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.cosmos.unreddit.R
+import com.cosmos.unreddit.data.remote.api.reddit.LoginRequiredContentException
+import com.cosmos.unreddit.ui.common.showLoginRequiredDialog
 import com.cosmos.unreddit.data.model.Resource
 import com.cosmos.unreddit.data.model.db.PostEntity
 import com.cosmos.unreddit.data.model.db.SubredditEntity
@@ -168,7 +170,7 @@ class SubredditFragment : BaseFragment(), PopupMenu.OnMenuItemClickListener,
                 viewModel.about.collect {
                     when (it) {
                         is Resource.Success -> bindInfo(it.data)
-                        is Resource.Error -> handleError(it.code)
+                        is Resource.Error -> handleError(it.code, it.throwable)
                         is Resource.Loading -> {
                             // ignore
                         }
@@ -295,8 +297,13 @@ class SubredditFragment : BaseFragment(), PopupMenu.OnMenuItemClickListener,
         }
     }
 
-    private fun handleError(code: Int?) {
+    private fun handleError(code: Int?, throwable: Throwable?) {
         isSubscribeEnabled = true
+        if (throwable is LoginRequiredContentException) {
+            viewModel.isSubredditReachable = false
+            showLoginRequiredDialog(throwable.isLoggedIn) { dialog: DialogInterface -> dialog.handleUserAcknowledgement() }
+            return
+        }
         when (code) {
             403 -> {
                 viewModel.isSubredditReachable = false

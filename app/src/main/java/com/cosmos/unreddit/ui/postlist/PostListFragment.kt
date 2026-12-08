@@ -17,7 +17,10 @@ import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
 import androidx.paging.LoadState
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.annotation.StringRes
 import com.cosmos.unreddit.R
+import com.cosmos.unreddit.data.remote.api.reddit.RestrictedContent
+import com.google.android.material.snackbar.Snackbar
 import com.cosmos.unreddit.UiViewModel
 import com.cosmos.unreddit.data.model.db.Profile
 import com.cosmos.unreddit.data.repository.PostListRepository
@@ -150,6 +153,15 @@ class PostListFragment : BaseFragment(), PullToRefreshLayout.OnRefreshListener {
             launch {
                 viewModel.profiles.collect {
                     profileAdapter.submitList(it)
+                }
+            }
+
+            launch {
+                viewModel.restrictedContent.collect { content: RestrictedContent ->
+                    val names: String = content.subreddits.joinToString { subreddit: String -> "r/$subreddit" }
+                    @StringRes val message: Int =
+                        if (content.isLoggedIn) R.string.snackbar_restricted_account else R.string.snackbar_restricted_login
+                    Snackbar.make(binding.root, getString(message, names), Snackbar.LENGTH_LONG).show()
                 }
             }
 

@@ -110,6 +110,11 @@
     <string name="dialog_ok">OK</string>
     <string name="dialog_subreddit_unauthorized_title">Subreddit is private</string>
     <string name="dialog_subreddit_unauthorized_body">You do not have access to this subreddit.</string>
+    <string name="dialog_login_required_title">Restricted content</string>
+    <string name="dialog_login_required_body">Reddit hides this from anonymous users, for example because it is age restricted. Log in under Preferences → Reddit account to view it. Your account is only used when anonymous loading fails.</string>
+    <string name="dialog_login_required_account_body">Reddit still blocks this for your account. It may need age verification on reddit.com.</string>
+    <string name="snackbar_restricted_login">%1$s may need a Reddit login</string>
+    <string name="snackbar_restricted_account">Reddit blocks %1$s for your account</string>
 
     <string name="dialog_user_not_found_title">User not found</string>
     <string name="dialog_user_not_found_body">This user does not exist.</string>
@@ -270,7 +275,7 @@
     <string name="preference_reddit_account_logged_in">u/%1$s</string>
     <string name="preference_reddit_account_logged_in_nsfw_disabled">u/%1$s. Enable mature content in your Reddit settings to see NSFW results</string>
     <string name="dialog_reddit_login_warning_title">Log in to Reddit?</string>
-    <string name="dialog_reddit_login_warning_body">Search requests will be sent with your Reddit account, which links your searches to it and may get it rate limited or banned. Use a throwaway account. Browsing stays anonymous.</string>
+    <string name="dialog_reddit_login_warning_body">Search, and content Reddit hides from anonymous users (such as age-restricted communities), will be requested with your Reddit account. This links those requests to it and may get it rate limited or banned. Everything else stays anonymous.</string>
     <string name="dialog_reddit_login_continue">Continue</string>
     <string name="dialog_reddit_logout_title">Log out of Reddit?</string>
     <string name="dialog_reddit_logout_body">Stealth will forget your login. The session stays valid on reddit.com until it expires or you log out there.</string>
