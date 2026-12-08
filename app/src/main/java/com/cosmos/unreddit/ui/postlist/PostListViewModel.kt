@@ -10,6 +10,7 @@ import com.cosmos.unreddit.data.model.Sorting
 import com.cosmos.unreddit.data.model.db.PostEntity
 import com.cosmos.unreddit.data.model.db.Profile
 import com.cosmos.unreddit.data.model.preferences.ContentPreferences
+import com.cosmos.unreddit.data.remote.api.reddit.RestrictedContent
 import com.cosmos.unreddit.data.repository.PostListRepository
 import com.cosmos.unreddit.data.repository.PreferencesRepository
 import com.cosmos.unreddit.di.DispatchersModule.DefaultDispatcher
@@ -47,6 +48,8 @@ class PostListViewModel
         preferencesRepository.getContentPreferences()
 
     val profiles: Flow<List<Profile>> = repository.getAllProfiles()
+
+    val restrictedContent: Flow<RestrictedContent> = repository.restrictedContent
 
     private val _sorting: MutableStateFlow<Sorting> = MutableStateFlow(DEFAULT_SORTING)
     val sorting: StateFlow<Sorting> = _sorting
