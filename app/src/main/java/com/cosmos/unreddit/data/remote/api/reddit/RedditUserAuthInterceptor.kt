@@ -9,7 +9,7 @@ import okhttp3.Response
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Authenticates search requests with the logged-in user's token; never used for anonymous browsing. */
+/** Authenticates requests to [apiHost] with the logged-in user's token. Only used for search and for content Reddit restricts for anonymous sessions. */
 @Singleton
 class RedditUserAuthInterceptor
     internal constructor(
