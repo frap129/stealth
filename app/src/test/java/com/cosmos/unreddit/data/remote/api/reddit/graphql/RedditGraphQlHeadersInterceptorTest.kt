@@ -3,6 +3,7 @@ package com.cosmos.unreddit.data.remote.api.reddit.graphql
 import android.content.Context
 import android.os.Build
 import android.util.DisplayMetrics
+import com.cosmos.unreddit.data.remote.api.reddit.auth.RedditAppVersions
 import io.mockk.every
 import io.mockk.mockk
 import okhttp3.OkHttpClient
@@ -44,7 +45,7 @@ class RedditGraphQlHeadersInterceptorTest {
             assertEquals("graphql-go", actualRequest.getHeader("X-Reddit-Direction"))
             assertEquals("1", actualRequest.getHeader("x-reddit-compression"))
             assertEquals(
-                "Reddit/Version 2026.42.0/Build 2642001/Android ${Build.VERSION.RELEASE}",
+                "Reddit/${RedditAppVersions.LATEST}/Android ${Build.VERSION.RELEASE}",
                 actualRequest.getHeader("User-Agent"),
             )
             assertEquals("https://gql-fed.reddit.com", actualRequest.getHeader("Origin"))
