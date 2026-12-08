@@ -3,6 +3,8 @@ package com.cosmos.unreddit.data.remote.api.reddit.source
 import com.cosmos.unreddit.data.model.Sort
 import com.cosmos.unreddit.data.model.TimeSorting
 import com.cosmos.unreddit.data.remote.api.reddit.BannedSubredditNotifier
+import com.cosmos.unreddit.data.remote.api.reddit.LoginRequiredContentException
+import com.cosmos.unreddit.data.remote.api.reddit.PostUnavailableException
 import com.cosmos.unreddit.data.remote.api.reddit.graphql.GraphQlExecutor
 import com.cosmos.unreddit.data.remote.api.reddit.graphql.GraphQlOperation
 import com.cosmos.unreddit.data.remote.api.reddit.graphql.RedditGraphQlOperations
@@ -120,6 +122,7 @@ class RedditSourceTest {
                 createSource(
                     subredditFeedJson(listOf("sortcell", "t3_foreign"), "t3_cursor"),
                     postsByIdsJson(postJson("t3_foreign", "Foreign", subreddit = "wallstreetbets")),
+                    subredditInfoJson("Subreddit", null),
                 )
 
             val actualListing = source.getSubreddit("Android", Sort.TOP, TimeSorting.ALL, null)
@@ -250,14 +253,20 @@ class RedditSourceTest {
     @Test
     fun `getSubreddit skips the posts request when the feed has no post ids`() =
         runTest {
-            val source = createSource(subredditFeedJson(listOf("sortcell"), "t3_cursor"))
+            val source =
+                createSource(
+                    subredditFeedJson(listOf("sortcell"), "t3_cursor"),
+                    subredditInfoJson("Subreddit", null),
+                )
 
             val actualListing = source.getSubreddit("Android", Sort.HOT, null, null)
 
             assertTrue(actualListing.data.children.isEmpty())
             assertEquals("t3_cursor", actualListing.data.after)
-            assertEquals(1, executor.calls.size)
-            assertEquals(RedditGraphQlOperations.SubredditFeedSdui, executor.calls.single().operation)
+            assertEquals(
+                listOf(RedditGraphQlOperations.SubredditFeedSdui, RedditGraphQlOperations.SubredditInfoByName),
+                executor.calls.map { it.operation },
+            )
         }
 
     @Test
@@ -960,6 +969,73 @@ class RedditSourceTest {
                 assertEquals("Subreddit not found", exception.message)
             }
             assertEquals(RedditGraphQlOperations.SubredditFeedSdui, executor.calls.single().operation)
+        }
+
+    @Test
+    fun `getSubreddit throws login required for an age gated subreddit`() =
+        runTest {
+            val inputSource: RedditSource =
+                createSource(
+                    subredditFeedJson(emptyList(), null),
+                    subredditInfoJson("UnavailableSubreddit", "UNAVAILABLE_UNVERIFIED_AGE"),
+                )
+
+            val actualError: Throwable? =
+                runCatching { inputSource.getSubreddit("mead", Sort.HOT, null, null) }.exceptionOrNull()
+
+            assertTrue(actualError is LoginRequiredContentException)
+            assertEquals("mead", (actualError as LoginRequiredContentException).target)
+            assertFalse(actualError.isLoggedIn)
+        }
+
+    @Test
+    fun `getSubreddit checks the age gate when only the sort cell is returned`() =
+        runTest {
+            val inputSource: RedditSource =
+                createSource(
+                    subredditFeedJson(listOf("sortcell"), "c29ydGNlbGw="),
+                    subredditInfoJson("UnavailableSubreddit", "UNAVAILABLE_UNVERIFIED_AGE"),
+                )
+
+            val actualError: Throwable? =
+                runCatching { inputSource.getSubreddit("Homebrewing", Sort.HOT, null, null) }.exceptionOrNull()
+
+            assertTrue(actualError is LoginRequiredContentException)
+        }
+
+    @Test
+    fun `getSubreddit does not look up subreddit info for an empty later page`() =
+        runTest {
+            val inputSource: RedditSource = createSource(subredditFeedJson(emptyList(), null))
+
+            val actualListing: Listing = inputSource.getSubreddit("Android", Sort.HOT, null, "t3_cursor")
+
+            assertTrue(actualListing.data.children.isEmpty())
+            assertEquals(1, executor.calls.size)
+        }
+
+    @Test
+    fun `getSubredditInfo throws login required for an age gated subreddit`() =
+        runTest {
+            val inputSource: RedditSource =
+                createSource(subredditInfoJson("UnavailableSubreddit", "UNAVAILABLE_UNVERIFIED_AGE"))
+
+            val actualError: Throwable? = runCatching { inputSource.getSubredditInfo("mead") }.exceptionOrNull()
+
+            assertTrue(actualError is LoginRequiredContentException)
+        }
+
+    @Test
+    fun `getPost throws post unavailable when posts by ids returns null`() =
+        runTest {
+            val inputSource: RedditSource = createSource("""{"data":{"postsInfoByIds":[null]}}""")
+
+            val actualError: Throwable? =
+                runCatching { inputSource.getPost("/r/mead/comments/1rylnv6/ube_beet_mead/", null, Sort.BEST) }
+                    .exceptionOrNull()
+
+            assertTrue(actualError is PostUnavailableException)
+            assertEquals(1, executor.calls.size)
         }
 
     private fun createSource(vararg responses: String): RedditSource {
