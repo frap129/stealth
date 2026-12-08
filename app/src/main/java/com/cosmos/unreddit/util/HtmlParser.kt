@@ -16,59 +16,49 @@ class HtmlParser(private val defaultDispatcher: CoroutineDispatcher) {
 
     private val TABLE_REGEX = Regex("<table>.*?</table>", RegexOption.DOT_MATCHES_ALL)
     private val CODE_REGEX = Regex("<pre><code>(.*?)</code></pre>", RegexOption.DOT_MATCHES_ALL)
-    private val PLACEHOLDER_REGEX = Regex("<(table|code)_placeholder/>")
 
     private val tagHandler = RedditTagHandler()
 
     suspend fun separateHtmlBlocks(html: String?): RedditText = withContext(defaultDispatcher) {
-            val redditText = RedditText()
+        val redditText: RedditText = RedditText()
 
-            if (html == null) return@withContext redditText
+        if (html == null) return@withContext redditText
 
-            val tables = LinkedList<String>()
-            val codes = LinkedList<String>()
+        val tables: LinkedList<String> = LinkedList()
+        val codes: LinkedList<String> = LinkedList()
+        val newHtml: String = replacePlaceholders(html, tables, codes)
 
-            var newHtml = html
-
-            newHtml = newHtml.replace(TABLE_REGEX) {
-                tables.add(it.groupValues[0])
-                TABLE_PLACEHOLDER
-            }
-
-            newHtml = newHtml.replace(CODE_REGEX) {
-                codes.add(it.groupValues[1])
-                CODE_PLACEHOLDER
-            }
-
-            if (PLACEHOLDER_REGEX.containsMatchIn(newHtml)) {
-                var lastIndex = 0
-
-                for (match in PLACEHOLDER_REGEX.findAll(newHtml)) {
-                    if (match.range.first > 0) {
-                        val previousBlock = newHtml.substring(lastIndex, match.range.first - 1)
-                        redditText.addBlock(getTextBlock(previousBlock), HtmlBlock.BlockType.TEXT)
-                    }
-
-                    lastIndex = match.range.last + 1
-
-                    if (match.value == TABLE_PLACEHOLDER) {
-                        val tableBlock = getTableFromHtmlTable(tables.pop())
-                        redditText.addBlock(tableBlock, HtmlBlock.BlockType.TABLE)
-                    } else if (match.value == CODE_PLACEHOLDER) {
-                        val codeBlock = Parser.unescapeEntities(codes.pop(), true)
-                        redditText.addBlock(TextBlock(codeBlock), HtmlBlock.BlockType.CODE)
-                    }
+        for (chunk: HtmlChunk in splitHtmlByPlaceholders(newHtml)) {
+            when (chunk.placeholder) {
+                null -> redditText.addBlock(getTextBlock(chunk.html), HtmlBlock.BlockType.TEXT)
+                Placeholder.TABLE -> {
+                    val tableBlock: TableBlock = getTableFromHtmlTable(tables.pop())
+                    redditText.addBlock(tableBlock, HtmlBlock.BlockType.TABLE)
                 }
-
-                if (lastIndex < newHtml.length) {
-                    val lastBlock = newHtml.substring(lastIndex)
-                    redditText.addBlock(getTextBlock(lastBlock), HtmlBlock.BlockType.TEXT)
+                Placeholder.CODE -> {
+                    val codeBlock: String = Parser.unescapeEntities(codes.pop(), true)
+                    redditText.addBlock(TextBlock(codeBlock), HtmlBlock.BlockType.CODE)
                 }
-            } else {
-                redditText.addBlock(getTextBlock(newHtml), HtmlBlock.BlockType.TEXT)
             }
+        }
 
-            return@withContext redditText
+        return@withContext redditText
+    }
+
+    private fun replacePlaceholders(
+        html: String,
+        tables: LinkedList<String>,
+        codes: LinkedList<String>
+    ): String {
+        val withoutTables: String = html.replace(TABLE_REGEX) { match: MatchResult ->
+            tables.add(match.groupValues[0])
+            TABLE_PLACEHOLDER
+        }
+
+        return withoutTables.replace(CODE_REGEX) { match: MatchResult ->
+            codes.add(match.groupValues[1])
+            CODE_PLACEHOLDER
+        }
     }
 
     private fun getTableFromHtmlTable(html: String): TableBlock {
@@ -128,8 +118,39 @@ class HtmlParser(private val defaultDispatcher: CoroutineDispatcher) {
         ).removeSuffix("\n\n")
     }
 
+    internal data class HtmlChunk(val html: String, val placeholder: Placeholder? = null)
+
+    internal enum class Placeholder {
+        TABLE,
+        CODE
+    }
+
     companion object {
         private const val TABLE_PLACEHOLDER = "<table_placeholder/>"
         private const val CODE_PLACEHOLDER = "<code_placeholder/>"
+
+        private val PLACEHOLDER_REGEX: Regex = Regex("<(table|code)_placeholder/>")
+
+        internal fun splitHtmlByPlaceholders(html: String): List<HtmlChunk> {
+            val chunks: MutableList<HtmlChunk> = mutableListOf()
+            var lastIndex: Int = 0
+
+            for (match: MatchResult in PLACEHOLDER_REGEX.findAll(html)) {
+                if (match.range.first > lastIndex) {
+                    chunks.add(HtmlChunk(html.substring(lastIndex, match.range.first)))
+                }
+                chunks.add(HtmlChunk("", getPlaceholder(match.value)))
+                lastIndex = match.range.last + 1
+            }
+
+            if (chunks.isEmpty() || lastIndex < html.length) {
+                chunks.add(HtmlChunk(html.substring(lastIndex)))
+            }
+
+            return chunks
+        }
+
+        private fun getPlaceholder(placeholder: String): Placeholder =
+            if (placeholder == TABLE_PLACEHOLDER) Placeholder.TABLE else Placeholder.CODE
     }
 }
