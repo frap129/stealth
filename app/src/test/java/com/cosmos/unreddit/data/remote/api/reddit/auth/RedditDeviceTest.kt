@@ -30,9 +30,19 @@ class RedditDeviceTest {
     }
 
     @Test
-    fun `androidVersion is between 9 and 14`() {
-        val device = RedditDevice()
-        assertTrue("Android version out of range", device.androidVersion in 9..14)
+    fun `androidVersion is between 10 and 16`() {
+        val actualVersions: List<Int> = (1..ANDROID_SAMPLE_SIZE).map { RedditDevice().androidVersion }
+        assertTrue("Android version out of range", actualVersions.all { version: Int -> version in 10..16 })
+    }
+
+    @Test
+    fun `app versions are recent releases newest first`() {
+        val expectedFormat: Regex = Regex("""^Version 2026\.\d{2}\.\d/Build 26\d{5}$""")
+        val expectedLatest: String = "Version 2026.49.0/Build 2649041"
+        val actualVersions: List<String> = RedditAppVersions.LIST.toList()
+        assertTrue(actualVersions.all { version: String -> expectedFormat.matches(version) })
+        assertEquals(actualVersions.first(), RedditAppVersions.LATEST)
+        assertEquals(expectedLatest, RedditAppVersions.LATEST)
     }
 
     @Test
@@ -81,5 +91,9 @@ class RedditDeviceTest {
             ),
             actualHeaders.keys.toList(),
         )
+    }
+
+    private companion object {
+        private const val ANDROID_SAMPLE_SIZE: Int = 200
     }
 }

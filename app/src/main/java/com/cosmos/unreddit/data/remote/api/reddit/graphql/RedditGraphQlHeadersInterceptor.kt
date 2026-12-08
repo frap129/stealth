@@ -2,6 +2,7 @@ package com.cosmos.unreddit.data.remote.api.reddit.graphql
 
 import android.content.Context
 import android.os.Build
+import com.cosmos.unreddit.data.remote.api.reddit.auth.RedditAppVersions
 import java.util.Locale
 import okhttp3.Interceptor
 import okhttp3.Response
@@ -42,6 +43,6 @@ class RedditGraphQlHeadersInterceptor(
 
     companion object {
         const val GRAPHQL_HOST = "gql-fed.reddit.com"
-        val GRAPHQL_USER_AGENT = "Reddit/Version 2026.42.0/Build 2642001/Android ${Build.VERSION.RELEASE}"
+        val GRAPHQL_USER_AGENT = "Reddit/${RedditAppVersions.LATEST}/Android ${Build.VERSION.RELEASE}"
     }
 }

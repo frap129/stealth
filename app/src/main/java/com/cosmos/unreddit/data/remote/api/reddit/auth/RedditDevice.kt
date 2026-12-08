@@ -6,7 +6,7 @@ import kotlin.random.Random
 internal class RedditDevice {
     val uuid: String = UUID.randomUUID().toString()
     val appVersion: String = RedditAppVersions.LIST[Random.nextInt(RedditAppVersions.LIST.size)]
-    val androidVersion: Int = Random.nextInt(9, 15)
+    val androidVersion: Int = Random.nextInt(MINIMUM_ANDROID_VERSION, MAXIMUM_ANDROID_VERSION + 1)
     val userAgent: String = "Reddit/$appVersion/Android $androidVersion"
     val qos: String = String.format(java.util.Locale.US, "%.3f", Random.nextDouble(1.0, 100.0))
     val codecs: String =
@@ -23,4 +23,9 @@ internal class RedditDevice {
             "x-reddit-compression" to "1",
             codecs.substringBefore("=") to codecs.substringAfter("="),
         )
+
+    private companion object {
+        private const val MINIMUM_ANDROID_VERSION: Int = 10
+        private const val MAXIMUM_ANDROID_VERSION: Int = 16
+    }
 }
