@@ -11,6 +11,8 @@ import com.cosmos.unreddit.data.model.db.PostEntity
 import com.cosmos.unreddit.data.model.db.Profile
 import com.cosmos.unreddit.data.model.db.Subscription
 import com.cosmos.unreddit.data.remote.api.reddit.BannedSubredditNotifier
+import com.cosmos.unreddit.data.remote.api.reddit.RestrictedContent
+import com.cosmos.unreddit.data.remote.api.reddit.RestrictedContentNotifier
 import com.cosmos.unreddit.data.remote.api.reddit.model.AboutChild
 import com.cosmos.unreddit.data.remote.api.reddit.model.AboutUserChild
 import com.cosmos.unreddit.data.remote.api.reddit.model.Child
@@ -44,7 +46,10 @@ class PostListRepository @Inject constructor(
     @MainImmediateDispatcher private val mainImmediateDispatcher: CoroutineDispatcher,
     @ApplicationScope applicationScope: CoroutineScope,
     bannedSubredditNotifier: BannedSubredditNotifier,
+    private val restrictedContentNotifier: RestrictedContentNotifier,
 ) {
+
+    val restrictedContent: Flow<RestrictedContent> = restrictedContentNotifier.restricted
 
     init {
         applicationScope.launch {
@@ -108,6 +113,7 @@ class PostListRepository @Inject constructor(
             defaultDispatcher,
             mainImmediateDispatcher,
             excludePinnedPosts = true,
+            onRestricted = restrictedContentNotifier::notifyRestricted,
         )
 
     fun getSubredditInfo(subreddit: String): Flow<AboutChild> = flow {

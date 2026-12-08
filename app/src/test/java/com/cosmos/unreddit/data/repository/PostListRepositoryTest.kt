@@ -6,6 +6,7 @@ import com.cosmos.unreddit.data.local.dao.SubscriptionDao
 import com.cosmos.unreddit.data.model.Sort
 import com.cosmos.unreddit.data.model.Sorting
 import com.cosmos.unreddit.data.remote.api.reddit.BannedSubredditNotifier
+import com.cosmos.unreddit.data.remote.api.reddit.RestrictedContentNotifier
 import com.cosmos.unreddit.data.remote.api.reddit.model.Child
 import com.cosmos.unreddit.data.remote.api.reddit.model.Listing
 import com.cosmos.unreddit.data.remote.api.reddit.model.ListingData
@@ -52,6 +53,7 @@ class PostListRepositoryTest {
                 UnconfinedTestDispatcher(testScheduler),
                 backgroundScope,
                 BannedSubredditNotifier(),
+                RestrictedContentNotifier(),
             )
         val inputSorting: Sorting = Sorting(Sort.HOT)
 
@@ -87,6 +89,7 @@ class PostListRepositoryTest {
             UnconfinedTestDispatcher(testScheduler),
             inputScope,
             inputNotifier,
+            RestrictedContentNotifier(),
         )
         inputNotifier.notifyBanned("MonsterFuta")
         advanceUntilIdle()

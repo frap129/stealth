@@ -4,6 +4,8 @@ import androidx.paging.PagingSource
 import com.cosmos.unreddit.data.model.Sort
 import com.cosmos.unreddit.data.model.Sorting
 import com.cosmos.unreddit.data.model.TimeSorting
+import com.cosmos.unreddit.data.remote.api.reddit.LoginRequiredContentException
+import com.cosmos.unreddit.data.remote.api.reddit.RestrictedContent
 import com.cosmos.unreddit.data.remote.api.reddit.model.Child
 import com.cosmos.unreddit.data.remote.api.reddit.model.Listing
 import com.cosmos.unreddit.data.remote.api.reddit.model.ListingData
@@ -279,6 +281,65 @@ class SmartPostListDataSourceTest {
                 )
             }
         }
+
+    @Test
+    fun `restricted subreddits are skipped and reported`() = runTest {
+        val mockSource: BaseRedditSource =
+            object : BaseRedditSource by unimplementedSource() {
+                override suspend fun getSubreddit(
+                    subreddit: String,
+                    sort: Sort,
+                    timeSorting: TimeSorting?,
+                    after: String?,
+                ): Listing {
+                    if (subreddit == "mead") throw LoginRequiredContentException("mead")
+                    return Listing("Listing", ListingData(null, 1, listOf(PostChild(postData("coffee_post"))), "c1", null))
+                }
+            }
+        val actualReports: MutableList<RestrictedContent> = mutableListOf()
+        val inputDataSource: SmartPostListDataSource =
+            SmartPostListDataSource(
+                mockSource,
+                listOf("Coffee", "mead"),
+                Sorting(Sort.NEW),
+                Dispatchers.Default,
+                UnconfinedTestDispatcher(testScheduler),
+                onRestricted = { content: RestrictedContent -> actualReports += content },
+            )
+        val expectedReports: List<RestrictedContent> = listOf(RestrictedContent(listOf("mead"), false))
+
+        val actualResult = inputDataSource.load(PagingSource.LoadParams.Refresh<List<String>>(null, 25, false))
+
+        val actualPage = actualResult as PagingSource.LoadResult.Page<List<String>, Child>
+        assertEquals(listOf("coffee_post"), actualPage.data.map { (it as PostChild).data.name })
+        assertEquals(listOf("c1", ""), actualPage.nextKey)
+        assertEquals(expectedReports, actualReports)
+    }
+
+    @Test
+    fun `an all restricted feed fails with the restriction`() = runTest {
+        val mockSource: BaseRedditSource =
+            object : BaseRedditSource by unimplementedSource() {
+                override suspend fun getSubreddit(
+                    subreddit: String,
+                    sort: Sort,
+                    timeSorting: TimeSorting?,
+                    after: String?,
+                ): Listing = throw LoginRequiredContentException(subreddit)
+            }
+        val inputDataSource: SmartPostListDataSource =
+            SmartPostListDataSource(
+                mockSource,
+                listOf("mead", "wine"),
+                Sorting(Sort.HOT),
+                Dispatchers.Default,
+                UnconfinedTestDispatcher(testScheduler),
+            )
+
+        val actualResult = inputDataSource.load(PagingSource.LoadParams.Refresh<List<String>>(null, 25, false))
+
+        assertTrue((actualResult as PagingSource.LoadResult.Error).throwable is LoginRequiredContentException)
+    }
 
     private fun unimplementedSource(): BaseRedditSource =
         object : BaseRedditSource {

@@ -4,6 +4,8 @@ import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import com.cosmos.unreddit.data.model.Sort
 import com.cosmos.unreddit.data.model.Sorting
+import com.cosmos.unreddit.data.remote.api.reddit.LoginRequiredContentException
+import com.cosmos.unreddit.data.remote.api.reddit.RestrictedContent
 import com.cosmos.unreddit.data.remote.api.reddit.model.Child
 import com.cosmos.unreddit.data.remote.api.reddit.model.Listing
 import com.cosmos.unreddit.data.remote.api.reddit.model.PostChild
@@ -30,6 +32,7 @@ class SmartPostListDataSource(
     @Suppress("UNUSED_PARAMETER") mainImmediateDispatcher: CoroutineDispatcher,
     private val excludePinnedPosts: Boolean = false,
     private val nowSeconds: () -> Long = { System.currentTimeMillis() / 1000 },
+    private val onRestricted: (RestrictedContent) -> Unit = {},
 ) : PagingSource<List<String>, Child>() {
 
     override val keyReuseSupported: Boolean = true
@@ -67,22 +70,22 @@ class SmartPostListDataSource(
         }
 
         val semaphore = Semaphore(MAX_CONCURRENT_REQUESTS)
-        val responses: Map<Int, Listing> = coroutineScope {
+        val results: List<Pair<Int, Result<Listing>>> = coroutineScope {
             activeIndexes
                 .map { index ->
                     async(defaultDispatcher) {
-                        index to semaphore.withPermit {
-                            source.getSubreddit(
-                                query[index],
-                                sorting.generalSorting,
-                                sorting.timeSorting,
-                                key?.getOrNull(index)
-                            )
-                        }
+                        index to semaphore.withPermit { fetchSubreddit(index, key) }
                     }
                 }
                 .awaitAll()
-                .toMap()
+        }
+        val restrictions: List<LoginRequiredContentException> =
+            results.mapNotNull { (_, result: Result<Listing>) -> result.exceptionOrNull() as? LoginRequiredContentException }
+        val responses: Map<Int, Listing> =
+            results.mapNotNull { (index: Int, result: Result<Listing>) -> result.getOrNull()?.let { index to it } }.toMap()
+        if (restrictions.isNotEmpty()) {
+            onRestricted(RestrictedContent(restrictions.map { it.target }, restrictions.any { it.isLoggedIn }))
+            if (responses.isEmpty()) throw restrictions.first()
         }
 
         val data = withContext(defaultDispatcher) {
@@ -99,6 +102,15 @@ class SmartPostListDataSource(
 
         return LoadResult.Page(data, null, nextKey)
     }
+
+    private suspend fun fetchSubreddit(index: Int, key: List<String>?): Result<Listing> =
+        try {
+            Result.success(
+                source.getSubreddit(query[index], sorting.generalSorting, sorting.timeSorting, key?.getOrNull(index)),
+            )
+        } catch (exception: LoginRequiredContentException) {
+            Result.failure(exception)
+        }
 
     private fun List<List<Child>>.sort(sorting: Sorting): List<Child> {
         return when (sorting.generalSorting) {
