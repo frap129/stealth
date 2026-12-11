@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 
 class SmartPostListDataSourceTest {
@@ -314,6 +315,61 @@ class SmartPostListDataSourceTest {
         assertEquals(listOf("coffee_post"), actualPage.data.map { (it as PostChild).data.name })
         assertEquals(listOf("c1", ""), actualPage.nextKey)
         assertEquals(expectedReports, actualReports)
+    }
+
+    @Test
+    fun `a failing subreddit is skipped`() = runTest {
+        val mockSource: BaseRedditSource =
+            object : BaseRedditSource by unimplementedSource() {
+                override suspend fun getSubreddit(
+                    subreddit: String,
+                    sort: Sort,
+                    timeSorting: TimeSorting?,
+                    after: String?,
+                ): Listing {
+                    if (subreddit == "broken") throw IOException("Malformed GraphQL response")
+                    return Listing("Listing", ListingData(null, 1, listOf(PostChild(postData("ok_post"))), "c1", null))
+                }
+            }
+        val inputDataSource: SmartPostListDataSource =
+            SmartPostListDataSource(
+                mockSource,
+                listOf("ok", "broken"),
+                Sorting(Sort.NEW),
+                Dispatchers.Default,
+                UnconfinedTestDispatcher(testScheduler),
+            )
+
+        val actualResult = inputDataSource.load(PagingSource.LoadParams.Refresh<List<String>>(null, 25, false))
+
+        val actualPage = actualResult as PagingSource.LoadResult.Page<List<String>, Child>
+        assertEquals(listOf("ok_post"), actualPage.data.map { (it as PostChild).data.name })
+        assertEquals(listOf("c1", ""), actualPage.nextKey)
+    }
+
+    @Test
+    fun `an all failing feed fails with the error`() = runTest {
+        val mockSource: BaseRedditSource =
+            object : BaseRedditSource by unimplementedSource() {
+                override suspend fun getSubreddit(
+                    subreddit: String,
+                    sort: Sort,
+                    timeSorting: TimeSorting?,
+                    after: String?,
+                ): Listing = throw IOException("offline")
+            }
+        val inputDataSource: SmartPostListDataSource =
+            SmartPostListDataSource(
+                mockSource,
+                listOf("a", "b"),
+                Sorting(Sort.HOT),
+                Dispatchers.Default,
+                UnconfinedTestDispatcher(testScheduler),
+            )
+
+        val actualResult = inputDataSource.load(PagingSource.LoadParams.Refresh<List<String>>(null, 25, false))
+
+        assertTrue((actualResult as PagingSource.LoadResult.Error).throwable is IOException)
     }
 
     @Test

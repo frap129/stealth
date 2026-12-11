@@ -85,7 +85,9 @@ class SmartPostListDataSource(
             results.mapNotNull { (index: Int, result: Result<Listing>) -> result.getOrNull()?.let { index to it } }.toMap()
         if (restrictions.isNotEmpty()) {
             onRestricted(RestrictedContent(restrictions.map { it.target }, restrictions.any { it.isLoggedIn }))
-            if (responses.isEmpty()) throw restrictions.first()
+        }
+        if (responses.isEmpty()) {
+            throw restrictions.firstOrNull() ?: results.firstNotNullOf { (_, result: Result<Listing>) -> result.exceptionOrNull() }
         }
 
         val data = withContext(defaultDispatcher) {
@@ -109,6 +111,12 @@ class SmartPostListDataSource(
                 source.getSubreddit(query[index], sorting.generalSorting, sorting.timeSorting, key?.getOrNull(index)),
             )
         } catch (exception: LoginRequiredContentException) {
+            Result.failure(exception)
+        } catch (exception: IOException) {
+            Result.failure(exception)
+        } catch (exception: HttpException) {
+            Result.failure(exception)
+        } catch (exception: JsonDataException) {
             Result.failure(exception)
         }
 
