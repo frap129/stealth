@@ -61,6 +61,20 @@ class GraphQlModelsTest {
     }
 
     @Test
+    fun `parses richtext media with null dimensions`() {
+        val inputJson =
+            """{"data":{"postsInfoByIds":[{"__typename":"SubredditPost","id":"t3_1","content":{"richtextMedia":[{"__typename":"ImageAsset","id":"abc","url":"https://i.redd.it/abc.png","width":null,"height":null,"duration":null}]}}]}}"""
+
+        val actualResponse =
+            Moshi.Builder().build().adapter(PostsByIdsResponse::class.java).fromJson(inputJson)!!
+
+        val actualMedia =
+            requireNotNull(requireNotNull(actualResponse.data?.postsInfoByIds).single()?.content).richtextMedia.single()
+        assertEquals("https://i.redd.it/abc.png", actualMedia.url)
+        assertNull(actualMedia.height)
+    }
+
+    @Test
     fun `parses a deleted comment node without an id`() {
         val inputJson =
             """{"data":{"postInfoById":{"id":"t3_1","title":"t","commentCount":1,"commentForest":{"pageInfo":{"hasNextPage":false},"trees":[{"depth":2,"parentId":"t1_a","childCount":2,"more":null,"node":{"__typename":"DeletedComment","createdAt":"2026-10-23T12:48:55.300000+0000","isInitiallyCollapsed":true,"moderationInfo":null,"removedByCategory":"DELETED"}}]}}}}"""
